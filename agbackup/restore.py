@@ -88,13 +88,13 @@ def _safe_join(base: Path, rel_posix: str) -> Path:
     """Safely join a POSIX relative archive path under `base`, preventing path traversal."""
     clean_parts = [p for p in rel_posix.replace("\\", "/").split("/") if p not in ("", ".")]
     if any(p == ".." for p in clean_parts):
-        raise ValueError(f"Unsicherer Archivpfad abgelehnt: {rel_posix}")
+        raise ValueError(f"Unsafe archive path rejected: {rel_posix}")
     base_res = base.resolve()
     target = (base_res / Path(*clean_parts)).resolve() if clean_parts else base_res
     try:
         target.relative_to(base_res)
     except ValueError as exc:
-        raise ValueError(f"Pfad außerhalb des Zielordners abgelehnt: {rel_posix}") from exc
+        raise ValueError(f"Path outside target directory rejected: {rel_posix}") from exc
     return target
 
 
@@ -277,11 +277,11 @@ def inspect_backup(
     standalone_view.sort(key=lambda c: c.get("last_modified_time", ""), reverse=True)
 
     global_labels = {
-        "config_json": ("Einstellungen & Theme (config.json)", target_paths.config_json.exists()),
-        "mcp_config": ("MCP-Server Konfiguration (mcp_config.json)", target_paths.mcp_config_json.exists()),
-        "antigravity_state": ("App-Status (antigravity_state.pbtxt)", target_paths.state_pbtxt.exists()),
-        "global_rules_skills": ("Globale Rules, Skills & Hooks", target_paths.config_dir.exists()),
-        "sidecars": ("Sidecars & Sidecar-Daten", target_paths.sidecar_data_dir.exists()),
+        "config_json": ("Settings & Theme (config.json)", target_paths.config_json.exists()),
+        "mcp_config": ("MCP Server Configuration (mcp_config.json)", target_paths.mcp_config_json.exists()),
+        "antigravity_state": ("App State (antigravity_state.pbtxt)", target_paths.state_pbtxt.exists()),
+        "global_rules_skills": ("Global Rules, Skills & Hooks", target_paths.config_dir.exists()),
+        "sidecars": ("Sidecars & Sidecar Data", target_paths.sidecar_data_dir.exists()),
     }
     global_view = [
         {
@@ -302,10 +302,10 @@ def inspect_backup(
         plugins_view.append({**pl, "exists_locally": exists_loc})
 
     extra_labels = {
-        "scratch": ("Scratch-Ordner", target_paths.scratch_dir.exists()),
+        "scratch": ("Scratch Folder", target_paths.scratch_dir.exists()),
         "tempmedia": ("Temp Media Storage", target_paths.tempmedia_dir.exists()),
         "app_ui_state": (
-            "UI-Layout, Pins & Artefakt-Kommentare",
+            "UI Layout, Pins & Artifact Comments",
             bool(target_paths.app_storage_json and target_paths.app_storage_json.exists()),
         ),
     }
@@ -809,7 +809,7 @@ def restore_backup(
     ```
     """
     if conflict_mode not in ("overwrite", "skip"):
-        raise ValueError(f"Ungültiger conflict_mode: {conflict_mode}")
+        raise ValueError(f"Invalid conflict_mode: {conflict_mode}")
 
     def emit(phase: str, message: str, current: int = 0, total: int = 0) -> None:
         if progress_cb:
@@ -941,7 +941,7 @@ def restore_backup(
 
         # Pre-restore safety snapshot
         if create_safety_snapshot and not dry_run:
-            emit("safety", "Erstelle Sicherheits-Snapshot vor Wiederherstellung...", 0, total_steps)
+            emit("safety", "Creating pre-restore safety snapshot...", 0, total_steps)
             snap_dir = _create_safety_snapshot(target_paths, sel_projects.keys())
             report["safety_snapshot_path"] = str(snap_dir)
 
@@ -957,7 +957,7 @@ def restore_backup(
             proj = manifest_projects[pid]
             restore_cfg = bool(psel.get("restore_config", False)) and bool(proj.get("config_included"))
             restore_files = bool(psel.get("restore_files", False)) and bool(proj.get("files_included"))
-            emit("projects", f"Stelle Projekt wieder her: {proj['name']}", step, total_steps)
+            emit("projects", f"Restoring project: {proj['name']}", step, total_steps)
 
             rmap = project_target_maps.get(pid, {})
             proj_did_something = False
@@ -992,7 +992,7 @@ def restore_backup(
                     idx = int(res.get("index", 0))
                     dst_root_str = rmap.get(idx) or res.get("original_path") or ""
                     if not dst_root_str:
-                        report["warnings"].append(f"Kein Zielpfad für Projekt {proj['name']} Ressource {idx}")
+                        report["warnings"].append(f"No target path for project {proj['name']} resource {idx}")
                         continue
                     dst_root = Path(dst_root_str).expanduser()
                     prefix = str(res.get("archive_prefix") or f"projects/{pid}/resources/{idx}").rstrip("/")
@@ -1025,7 +1025,7 @@ def restore_backup(
             step += 1
             c_meta = manifest_chats.get(cid) or {}
             title = c_meta.get("title") or cid[:8]
-            emit("chats", f"Stelle Chat wieder her: {title}", step, total_steps)
+            emit("chats", f"Restoring chat: {title}", step, total_steps)
 
             dst_db = target_paths.conversations_dir / f"{cid}.db"
             dst_pb = target_paths.conversations_dir / f"{cid}.pb"
@@ -1048,7 +1048,7 @@ def restore_backup(
                             try:
                                 stale.unlink()
                             except OSError as exc:
-                                report["warnings"].append(f"Konnte {stale.name} nicht löschen: {exc}")
+                                report["warnings"].append(f"Could not delete {stale.name}: {exc}")
                     _atomic_extract(reader, arc_db, dst_db)
 
                 # Legacy .pb file
@@ -1078,7 +1078,7 @@ def restore_backup(
 
         # 2b. Merge conversation_summaries.db + conversations_fts + agyhub_summaries_proto.pb
         if restored_chat_ids:
-            emit("summaries", "Aktualisiere Chat-Datenbank, Suchindex & Hub-Cache...", step, total_steps)
+            emit("summaries", "Merging chat summary DB, FTS index & Hub cache...", step, total_steps)
             if not dry_run:
                 report["summaries_merge"] = _merge_summaries_and_proto(
                     reader=reader,
@@ -1119,7 +1119,7 @@ def restore_backup(
             step += 1
             if not reader.exists(arc_p):
                 continue
-            emit("config", f"Stelle Konfiguration wieder her: {gid}", step, total_steps)
+            emit("config", f"Restoring config: {gid}", step, total_steps)
             if conflict_mode == "skip" and dst_p.exists():
                 report["global_config_skipped"].append(gid)
                 continue
@@ -1129,7 +1129,7 @@ def restore_backup(
 
         if "global_rules_skills" in selected_global_ids:
             step += 1
-            emit("config", "Stelle globale Rules, Skills & Hooks wieder her...", step, total_steps)
+            emit("config", "Restoring global rules, skills & hooks...", step, total_steps)
             if _restore_tree("global_config/rules_skills", target_paths.config_dir) > 0:
                 report["global_config_restored"].append("global_rules_skills")
             else:
@@ -1137,7 +1137,7 @@ def restore_backup(
 
         if "sidecars" in selected_global_ids:
             step += 1
-            emit("config", "Stelle Sidecars wieder her...", step, total_steps)
+            emit("config", "Restoring sidecars...", step, total_steps)
             w1 = _restore_tree("global_config/sidecars_config", target_paths.sidecars_config_dir)
             w2 = _restore_tree("global_config/sidecar_data", target_paths.sidecar_data_dir)
             if w1 + w2 > 0:
@@ -1157,7 +1157,7 @@ def restore_backup(
 
         for pname in sorted(selected_plugin_ids):
             step += 1
-            emit("plugins", f"Stelle Plugin wieder her: {pname}", step, total_steps)
+            emit("plugins", f"Restoring plugin: {pname}", step, total_steps)
             cfg_dst = target_paths.plugins_config_dir / pname
             dat_dst = target_paths.plugin_data_dir / pname
             sec_dst = target_paths.secplugins_dir / pname
@@ -1191,7 +1191,7 @@ def restore_backup(
         # 5. Restore Extras
         if "scratch" in selected_extra_ids:
             step += 1
-            emit("extras", "Stelle Scratch-Ordner wieder her...", step, total_steps)
+            emit("extras", "Restoring scratch folder...", step, total_steps)
             if _restore_tree("extras/scratch", target_paths.scratch_dir) > 0:
                 report["extras_restored"].append("scratch")
             else:
@@ -1199,7 +1199,7 @@ def restore_backup(
 
         if "tempmedia" in selected_extra_ids:
             step += 1
-            emit("extras", "Stelle Temp Media Storage wieder her...", step, total_steps)
+            emit("extras", "Restoring temp media storage...", step, total_steps)
             if _restore_tree("extras/tempmedia", target_paths.tempmedia_dir) > 0:
                 report["extras_restored"].append("tempmedia")
             else:
@@ -1208,7 +1208,7 @@ def restore_backup(
         restore_full_ui = "app_ui_state" in selected_extra_ids
         if restore_full_ui or restored_project_ids or restored_chat_ids:
             step += 1
-            emit("extras", "Aktualisiere sichere UI-Metadaten (Pins, Reihenfolge, Kommentare)...", step, total_steps)
+            emit("extras", "Merging safe UI metadata (pins, ordering, comments)...", step, total_steps)
             if not dry_run:
                 merged_ui = _merge_app_storage_ui(
                     reader=reader,
@@ -1223,5 +1223,5 @@ def restore_backup(
             elif restore_full_ui:
                 report["extras_restored"].append("app_ui_state")
 
-    emit("done", "Vorschau erstellt." if dry_run else "Wiederherstellung erfolgreich abgeschlossen!", total_steps, total_steps)
+    emit("done", "Dry-run preview ready." if dry_run else "Restore completed successfully!", total_steps, total_steps)
     return report

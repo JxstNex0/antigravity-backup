@@ -1,67 +1,161 @@
-# Antigravity Backup & Restore Studio
+# Antigravity Backup Studio
 
-Ein universelles, plattformübergreifendes Backup- und Wiederherstellungs-Tool (**Windows, macOS & Linux**, **0 externe Abhängigkeiten** — nur Python 3.9+ Standardbibliothek) für alle Antigravity-Projekte, Chats, Subagent-Verläufe, Artefakte, Plugins, Themes, MCP-Konfigurationen und Einstellungen.
+> **Universal selective backup & restore tool for Google Antigravity** — back up and selectively restore projects (including source files), conversations, subagent threads, artifacts, plugins, themes, MCP configs, and settings.
 
-## Features
+![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
+![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-3ddc97)
+![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-52c4ff)
+![License: MIT](https://img.shields.io/badge/License-MIT-e08b3e)
 
-- **Alles selektiv wählbar** — sowohl beim **Backup** als auch beim **Restore**:
-  - **Projekte**: Projekt-Config (`~/.gemini/config/projects/<id>.json`), Projekt-Code-Dateien (mit konfigurierbaren Smart-Ausschlüssen wie `node_modules`, `.venv`, `dist`, `build`) und einzelne Projekt-Chats getrennt wählbar.
-  - **Chats & Verläufe**: SQLite-Datenbanken (`conversations/<id>.db` + Legacy `.pb`), Brain/Artefakte/Transkripte (`brain/<id>/`), Annotationen (`annotations/<id>.pbtxt`, inkl. Titel, Pin, Archiv, Star, Preset), `conversation_summaries.db` (inkl. FTS5-Suchindex & Parent-Links) sowie `agyhub_summaries_proto.pb`.
-  - **Automatische Subagent-Gruppierung**: Unter-Chats von Subagents/Workflows werden automatisch mit ihrem Haupt-Chat gebündelt.
-  - **Projektunabhängige Chats** (`outside-of-project`): einzeln auswählbar.
-  - **Globale Konfiguration**: `config.json`, `mcp_config.json`, `antigravity_state.pbtxt`, globale Rules/Skills/Hooks (`GEMINI.md`, `AGENTS.md`, `rules/`, `skills/`), Sidecars.
-  - **Plugins & Themes**: pro Plugin (`config/plugins/`, `plugin_data/`, `secplugins/`).
-  - **Extras**: `scratch/`, `brain/tempmediaStorage/`, sichere UI-Metadaten (`projectsOrder`, `pinnedProjectIds`, `pinned_conversations_order`, Artefakt-Kommentare).
-- **Live-Backup sicher**: Verwendet die atomare SQLite Online-Backup-API (`sqlite3.Connection.backup()`), sodass WAL-Datenbanken auch bei laufendem Antigravity konsistent gesichert werden.
-- **Selektiver Merge ohne Datenverlust**: Beim Wiederherstellen einzelner Projekte/Chats werden bestehende lokale Projekte und Chats **nicht** gelöscht — Datenbanken (`conversation_summaries.db`, FTS5-Index, `agyhub_summaries_proto.pb`, `app_storage.json`) werden gezielt zusammengeführt.
-- **Pfad-Umleitung (PC-Wechsel / neuer Ordner)**: Projektpfade lassen sich beim Restore frei anpassen — das Tool schreibt `folderUri`, `workspace_uris`, FTS-Einträge und eingebettete URIs im Protobuf-Blob (`raw_summary` / `agyhub_summaries_proto.pb`) verlustfrei um.
-- **Sicherheit & Integrität**:
-  - OAuth-Tokens, Cookies, Zugangsdaten und Browser-Caches werden **niemals** mitgesichert.
-  - Automatischer **Sicherheits-Snapshot** vor jedem Restore in `~/.gemini/antigravity-restore-safety/`.
-  - **Dry-Run Vorschau** vor dem Schreiben.
-  - **Integritätsprüfung (`verify`)** über SHA-256 Prüfsummen jeder Datei + SQLite `PRAGMA integrity_check`.
-- **Chat-Vorschau & Markdown-Export**: Chats vor dem Backup oder direkt aus einer `.agbackup.zip`-Datei lesen und als `.md` exportieren.
-- **Portables Format**: Wahlweise als einzelne `.agbackup.zip` (ZIP64, komprimiert oder unkomprimiert) oder als offener Ordner (ideal für NAS/Cloud/rsync).
+Built with **100% Python standard library** — no `pip install`, no Node.js, no build step. Includes both a **clean local browser Web UI** (with instant `EN | DE` language switching) and a **scriptable CLI**.
 
-## Schnellstart
+---
 
-### Grafische Oberfläche (Web-UI im Browser)
+## Use Cases
 
-- **Windows**: Doppelklick auf `Antigravity-Backup.bat` (findet automatisch Python/uv)
-- **macOS / Linux**: `./antigravity-backup.sh`
-- **Direkt per Python**: `python antigravity_backup.py gui`
+- **PC Migration & OS Reinstall** — Move your entire Antigravity setup (projects, codebases, chat histories, artifacts, MCP servers, themes, and plugins) to a new Windows, macOS, or Linux machine with automatic **path remapping**.
+- **Selective Project Archiving** — Archive a single finished project together with its exact conversation history, plans, walkthroughs, and subagent runs — without including unrelated chats or global settings.
+- **Cherry-Pick Restore Without Overwriting** — Pull back a single deleted chat or project from an older backup onto an active machine; existing local projects and conversations are preserved via selective SQLite & Protobuf merging.
+- **Pre-Refactor Safety Checkpoints** — Take a quick verified snapshot before major agent runs, big refactors, or Antigravity updates, and preview changes with `--dry-run` before restoring.
+- **Offline Chat Reading & Knowledge Export** — Browse conversations directly inside `.agbackup.zip` archives and export full transcripts to clean Markdown (`.md`).
+- **Automated Scheduled Backups** — Run headless CLI backups (ZIP64 or uncompressed folder mode) via Windows Task Scheduler, `cron`, NAS sync, or cloud storage (Google Drive, OneDrive, iCloud, Syncthing).
 
-Die Oberfläche öffnet sich lokal unter `http://127.0.0.1:8765` (nur lokal erreichbar, mit CSRF-Sitzungsschutz).
+---
 
-### Kommandozeile (CLI)
+## Key Features
+
+- **Granular Selection (Backup & Restore)** — Toggle individual projects (separately for config, workspace files, and each chat), standalone chats, global configs, plugins/themes, and extras.
+- **Live-Safe SQLite Backups** — Uses SQLite's online `Connection.backup()` API so WAL-mode conversation databases are backed up atomically with zero corruption even while Antigravity is running.
+- **Lossless Selective Merging** — Restoring individual chats merges rows into `conversation_summaries.db`, the FTS5 search index (`conversations_fts`), `conversation_parents`, `agyhub_summaries_proto.pb`, and `app_storage.json` without wiping existing local data.
+- **Cross-Machine Path Remapping** — Change any project's target directory during restore; `folderUri`, `workspace_uris`, FTS workspace fields, artifact comments, and embedded URIs inside binary Protobuf `raw_summary` blobs are rewritten cleanly.
+- **Smart File Exclusions** — Choose between **Smart** (automatically skips `node_modules`, `.venv`, `dist`, `build`, `__pycache__`, `target/debug`, etc. while keeping `.git` and `.agents`), **Full (100% of files)**, or **Custom** glob patterns.
+- **Safety & Integrity Built In**:
+  - **Pre-restore safety snapshot** automatically saved to `~/.gemini/antigravity-restore-safety/`.
+  - **Dry-run preview** showing every project, file, conflict, and remapped path before touching disk.
+  - **SHA-256 + SQLite `PRAGMA integrity_check`** verification for every backup archive.
+  - **Security by design** — OAuth tokens, credentials, cookies, and browser caches are never backed up.
+
+---
+
+## What Gets Backed Up (and What Doesn't)
+
+| Category | Included Items |
+| :--- | :--- |
+| **Projects** | `~/.gemini/config/projects/<id>.json` + linked workspace directories on disk (configurable Smart / Full / Custom exclusions) |
+| **Conversations** | `conversations/<id>.db` (+ legacy `.pb`), `brain/<id>/` (artifacts, transcripts, scratch, uploads), `annotations/<id>.pbtxt`, `conversation_summaries.db` subset, FTS5 search index, `agyhub_summaries_proto.pb` entries, linked subagent child chats |
+| **Global Config** | `config.json`, `mcp_config.json`, `antigravity_state.pbtxt`, global rules/skills/hooks (`GEMINI.md`, `AGENTS.md`, `rules/`, `skills/`, `hooks.json`), sidecars |
+| **Plugins & Themes** | `~/.gemini/config/plugins/<name>/`, `~/.gemini/antigravity/plugin_data/<name>/`, `secplugins/<name>/` |
+| **Extras** | `~/.gemini/antigravity/scratch/`, `brain/tempmediaStorage/`, safe allowlisted UI layout/pins/comments from `app_storage.json` |
+| **Always Excluded** | `mcp_oauth_tokens.json`, `credential-user-scope`, cookies, browser caches, logs, crash dumps, binaries |
+
+---
+
+## Quick Start
+
+### 1. Clone or Download
 
 ```bash
-# 1. Alles scannen und anzeigen
-Antigravity-Backup.bat scan
+git clone https://github.com/JxstNex0/antigravity-backup.git
+cd antigravity-backup
+```
 
-# 2. Vollständiges Backup erstellen (ZIP in ~/Documents/Antigravity-Backups)
-Antigravity-Backup.bat backup --note "Vor Windows-Neuinstallation"
+### 2. Launch the Browser Web UI (Recommended)
 
-# 3. Nur ein bestimmtes Projekt + einen bestimmten Chat sichern (ohne Code-Dateien)
-Antigravity-Backup.bat backup --project "MyProject" --chat "Setup Guide" --no-project-files
+- **Windows:** Double-click `Antigravity-Backup.bat` *(auto-detects Python 3 or `uv`)*
+- **macOS / Linux:**
+  ```bash
+  chmod +x antigravity-backup.sh
+  ./antigravity-backup.sh
+  ```
+- **Direct Python:**
+  ```bash
+  python3 antigravity_backup.py
+  ```
 
-# 4. Backup-Inhalt inspizieren und mit lokalem Stand vergleichen
-Antigravity-Backup.bat inspect "C:\Pfad\zu\backup.agbackup.zip"
+The studio opens locally at `http://127.0.0.1:8765` (loopback-only with per-session CSRF protection). Use the **`EN | DE`** toggle in the top-right header anytime to switch between English and German.
 
-# 5. Integrität prüfen (SHA-256 + SQLite PRAGMA integrity_check)
-Antigravity-Backup.bat verify "C:\Pfad\zu\backup.agbackup.zip"
+---
 
-# 6. Selektiver Restore mit Dry-Run Vorschau und Pfad-Umleitung
-Antigravity-Backup.bat restore "C:\Pfad\zu\backup.agbackup.zip" \
+## CLI Usage
+
+Every feature is also available headless for scripts and automation:
+
+```bash
+# Scan and inspect your local Antigravity installation
+python3 antigravity_backup.py scan
+
+# Create a full verified ZIP backup (stored in ~/Documents/Antigravity-Backups by default)
+python3 antigravity_backup.py backup --note "Before OS upgrade"
+
+# Selective backup: one project (without workspace files) + one specific chat
+python3 antigravity_backup.py backup \
   --project "MyProject" \
-  --remap "MyProject=D:\Projects\MyProject" \
+  --chat "Architecture Planning" \
+  --no-project-files
+
+# Create an uncompressed folder backup (ideal for rsync / NAS / cloud sync)
+python3 antigravity_backup.py backup --format folder -o ./backups/latest
+
+# Inspect a backup archive and compare against local projects/chats
+python3 antigravity_backup.py inspect path/to/backup.agbackup.zip
+
+# Verify SHA-256 checksums and SQLite integrity of all databases
+python3 antigravity_backup.py verify path/to/backup.agbackup.zip
+
+# Selective restore with dry-run preview and path remapping to a new folder
+python3 antigravity_backup.py restore path/to/backup.agbackup.zip \
+  --project "MyProject" \
+  --remap "MyProject=/new/path/MyProject" \
   --conflict overwrite \
   --dry-run
 
-# 7. Einzelnen Chat als Markdown exportieren (lokal oder aus Backup)
-Antigravity-Backup.bat export-chat <conversation-uuid> --backup "backup.agbackup.zip" -o chat.md
+# Export a conversation transcript to Markdown (live or directly from a backup)
+python3 antigravity_backup.py export-chat <conversation-uuid> \
+  --backup path/to/backup.agbackup.zip \
+  -o chat-transcript.md
 ```
 
-## Hinweis zur Wiederherstellung
+Run `python3 antigravity_backup.py <command> --help` for all options (including `--gemini-dir` and `--appdata-dir` custom installation overrides).
 
-Wenn Antigravity während eines Restores geöffnet ist, starte Antigravity danach einmal neu (oder schließe es vor dem Restore), damit der Language Server und die Hub-Oberfläche alle wiederhergestellten Projekte, Chats und Pins direkt einlesen.
+---
+
+## Project Structure
+
+```text
+antigravity-backup/
+├── agbackup/
+│   ├── paths.py           # Cross-platform path detection, file:// URI mapping & process check
+│   ├── protobuf_wire.py   # Zero-dependency Protobuf wire codec for Hub summary cache & URI rewriting
+│   ├── exclude.py         # Smart/Full/Custom workspace file exclusion rules
+│   ├── scanner.py         # Antigravity project, chat tree, plugin & config scanner
+│   ├── backup.py          # Atomic SQLite online backup & ZIP64 / Folder archive writer
+│   ├── verify.py          # SHA-256 & SQLite PRAGMA integrity_check verifier
+│   ├── restore.py         # Selective restore, dry-run, safety snapshot & DB/Protobuf merger
+│   ├── cli.py             # Full CLI interface
+│   ├── webui.py           # Local loopback HTTP server & native OS file/folder dialogs
+│   └── static/index.html  # Single-page dark-mode Web UI (EN/DE switcher)
+├── tests/
+│   └── test_backup_restore.py
+├── antigravity_backup.py  # Main Python entry point
+├── Antigravity-Backup.bat # Windows auto-Python launcher
+├── antigravity-backup.sh  # macOS / Linux launcher
+└── LICENSE                # MIT License
+```
+
+---
+
+## Running Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## Restore Tip
+
+If Antigravity is running while you perform a restore, restart Antigravity afterwards (or close it before restoring) so the language server and UI pick up all restored projects, chats, and pins immediately.
+
+## License
+
+[MIT](LICENSE)

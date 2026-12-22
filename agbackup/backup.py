@@ -354,7 +354,7 @@ def create_backup(
                 }
             )
 
-    emit("scan", "Scanne Antigravity-Installation...")
+    emit("scan", "Scanning Antigravity installation...")
     scan_data = scan_installation(
         paths, exclude_preset=exclude_preset, custom_excludes=custom_excludes
     )
@@ -445,7 +445,7 @@ def create_backup(
             if not inc_cfg and not inc_files and not proj_selected_chats:
                 continue
 
-            emit("projects", f"Sichere Projekt: {proj['name']}", step_num, total_steps, writer.total_bytes_written)
+            emit("projects", f"Backing up project: {proj['name']}", step_num, total_steps, writer.total_bytes_written)
 
             config_arc = ""
             if inc_cfg and proj.get("config_file"):
@@ -483,7 +483,7 @@ def create_backup(
                             r_bytes += writer.write_file(arc, abs_f)
                             r_count += 1
                         except OSError as exc:
-                            warnings.append(f"Datei übersprungen ({abs_f}): {exc}")
+                            warnings.append(f"Skipped file ({abs_f}): {exc}")
                     res_entry["files_included"] = True
                     res_entry["file_count"] = r_count
                     res_entry["size_bytes"] = r_bytes
@@ -512,7 +512,7 @@ def create_backup(
             summaries_counts = {"summaries": 0, "fts": 0, "parents": 0}
             has_summaries_subset = False
             if selected_chat_ids and paths.summaries_db.exists():
-                emit("summaries", "Erstelle SQLite-Index für ausgewählte Chats...", step_num, total_steps, writer.total_bytes_written)
+                emit("summaries", "Building SQLite summary index for selected chats...", step_num, total_steps, writer.total_bytes_written)
                 sub_db = stage_dir / "summaries_subset.db"
                 try:
                     summaries_counts = _create_summaries_subset_db(
@@ -522,7 +522,7 @@ def create_backup(
                         writer.write_file("conversations/summaries_subset.db", sub_db)
                         has_summaries_subset = True
                 except Exception as exc:
-                    warnings.append(f"conversation_summaries.db Subset fehlgeschlagen: {exc}")
+                    warnings.append(f"Failed to export conversation_summaries.db subset: {exc}")
 
             # 2b. Per-chat files
             for cid in sorted(selected_chat_ids):
@@ -530,7 +530,7 @@ def create_backup(
                 c_meta = all_chats_index.get(cid, {})
                 top_meta = top_chats_by_id.get(cid)
                 title = c_meta.get("title") or cid[:8]
-                emit("chats", f"Sichere Chat: {title}", step_num, total_steps, writer.total_bytes_written)
+                emit("chats", f"Backing up chat: {title}", step_num, total_steps, writer.total_bytes_written)
 
                 has_db = False
                 has_legacy_pb = False
@@ -547,7 +547,7 @@ def create_backup(
                         chat_bytes += writer.write_file(f"conversations/{cid}/conversation.db", staged_db)
                         has_db = True
                     except Exception as exc:
-                        warnings.append(f"Chat-DB Fehler ({cid}): {exc}")
+                        warnings.append(f"Chat DB error ({cid}): {exc}")
                     finally:
                         if staged_db.exists():
                             try:
@@ -562,7 +562,7 @@ def create_backup(
                         chat_bytes += writer.write_file(f"conversations/{cid}/legacy.pb", src_pb)
                         has_legacy_pb = True
                     except OSError as exc:
-                        warnings.append(f"Legacy-Chat-Datei Fehler ({cid}): {exc}")
+                        warnings.append(f"Legacy chat file error ({cid}): {exc}")
 
                 # Annotation .pbtxt
                 src_ann = paths.annotations_dir / f"{cid}.pbtxt"
@@ -571,7 +571,7 @@ def create_backup(
                         chat_bytes += writer.write_file(f"conversations/{cid}/annotation.pbtxt", src_ann)
                         has_annotation = True
                     except OSError as exc:
-                        warnings.append(f"Annotation Fehler ({cid}): {exc}")
+                        warnings.append(f"Annotation error ({cid}): {exc}")
 
                 # Brain directory (artifacts, transcripts, scratch, uploads)
                 src_brain = paths.brain_dir / cid
@@ -584,7 +584,7 @@ def create_backup(
                                 chat_bytes += writer.write_file(f"conversations/{cid}/brain/{rel}", abs_f)
                                 brain_files += 1
                             except OSError as exc:
-                                warnings.append(f"Brain-Datei übersprungen ({abs_f}): {exc}")
+                                warnings.append(f"Skipped brain file ({abs_f}): {exc}")
 
                 manifest_chats[cid] = {
                     "id": cid,
@@ -631,30 +631,30 @@ def create_backup(
                         writer.write_file(f"{arc_prefix}/{rel}", abs_f)
                         written += 1
                     except OSError as exc:
-                        warnings.append(f"Datei übersprungen ({abs_f}): {exc}")
+                        warnings.append(f"Skipped file ({abs_f}): {exc}")
             return written
 
         if "config_json" in selected_global_ids and paths.config_json.exists():
             step_num += 1
-            emit("config", "Sichere config.json...", step_num, total_steps, writer.total_bytes_written)
+            emit("config", "Backing up config.json...", step_num, total_steps, writer.total_bytes_written)
             writer.write_file("global_config/config.json", paths.config_json)
             manifest_global.append("config_json")
 
         if "mcp_config" in selected_global_ids and paths.mcp_config_json.exists():
             step_num += 1
-            emit("config", "Sichere mcp_config.json...", step_num, total_steps, writer.total_bytes_written)
+            emit("config", "Backing up mcp_config.json...", step_num, total_steps, writer.total_bytes_written)
             writer.write_file("global_config/mcp_config.json", paths.mcp_config_json)
             manifest_global.append("mcp_config")
 
         if "antigravity_state" in selected_global_ids and paths.state_pbtxt.exists():
             step_num += 1
-            emit("config", "Sichere antigravity_state.pbtxt...", step_num, total_steps, writer.total_bytes_written)
+            emit("config", "Backing up antigravity_state.pbtxt...", step_num, total_steps, writer.total_bytes_written)
             writer.write_file("global_config/antigravity_state.pbtxt", paths.state_pbtxt)
             manifest_global.append("antigravity_state")
 
         if "global_rules_skills" in selected_global_ids:
             step_num += 1
-            emit("config", "Sichere globale Rules, Skills & Hooks...", step_num, total_steps, writer.total_bytes_written)
+            emit("config", "Backing up global rules, skills & hooks...", step_num, total_steps, writer.total_bytes_written)
             count = 0
             for entry_name in GLOBAL_RULE_SKILL_ENTRIES:
                 p = paths.config_dir / entry_name
@@ -665,7 +665,7 @@ def create_backup(
 
         if "sidecars" in selected_global_ids:
             step_num += 1
-            emit("config", "Sichere Sidecars...", step_num, total_steps, writer.total_bytes_written)
+            emit("config", "Backing up sidecars...", step_num, total_steps, writer.total_bytes_written)
             c1 = _write_dir_tree(paths.sidecars_config_dir, "global_config/sidecars_config")
             c2 = _write_dir_tree(paths.sidecar_data_dir, "global_config/sidecar_data")
             if c1 + c2 > 0:
@@ -678,7 +678,7 @@ def create_backup(
 
         for pname in sorted(selected_plugin_ids):
             step_num += 1
-            emit("plugins", f"Sichere Plugin: {pname}", step_num, total_steps, writer.total_bytes_written)
+            emit("plugins", f"Backing up plugin: {pname}", step_num, total_steps, writer.total_bytes_written)
             c_cfg = _write_dir_tree(paths.plugins_config_dir / pname, f"plugins/{pname}/config")
             c_dat = _write_dir_tree(paths.plugin_data_dir / pname, f"plugins/{pname}/data")
             c_sec = _write_dir_tree(paths.secplugins_dir / pname, f"plugins/{pname}/secplugin")
@@ -700,13 +700,13 @@ def create_backup(
         # 5. Extras
         if "scratch" in selected_extra_ids and paths.scratch_dir.exists():
             step_num += 1
-            emit("extras", "Sichere Scratch-Ordner...", step_num, total_steps, writer.total_bytes_written)
+            emit("extras", "Backing up scratch directory...", step_num, total_steps, writer.total_bytes_written)
             if _write_dir_tree(paths.scratch_dir, "extras/scratch") > 0:
                 manifest_extras.append("scratch")
 
         if "tempmedia" in selected_extra_ids and paths.tempmedia_dir.exists():
             step_num += 1
-            emit("extras", "Sichere Temp Media Storage...", step_num, total_steps, writer.total_bytes_written)
+            emit("extras", "Backing up temp media storage...", step_num, total_steps, writer.total_bytes_written)
             if _write_dir_tree(paths.tempmedia_dir, "extras/tempmedia") > 0:
                 manifest_extras.append("tempmedia")
 
@@ -714,7 +714,7 @@ def create_backup(
         safe_app_storage = _read_safe_app_storage(paths)
         if safe_app_storage and ("app_ui_state" in selected_extra_ids or manifest_projects or manifest_chats):
             step_num += 1
-            emit("extras", "Sichere sichere UI-Metadaten...", step_num, total_steps, writer.total_bytes_written)
+            emit("extras", "Backing up safe UI metadata...", step_num, total_steps, writer.total_bytes_written)
             ui_payload = {
                 "full_ui_state_selected": "app_ui_state" in selected_extra_ids,
                 "original_brain_dir": str(paths.brain_dir),
@@ -781,7 +781,7 @@ def create_backup(
             "warnings": warnings,
             "files": writer.files_manifest,
         }
-        emit("manifest", "Schreibe Manifest & Prüfsummen...", total_steps, total_steps, writer.total_bytes_written)
+        emit("manifest", "Writing manifest & SHA-256 checksums...", total_steps, total_steps, writer.total_bytes_written)
         writer.write_bytes(
             "manifest.json",
             json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
@@ -797,7 +797,7 @@ def create_backup(
             for f in fs
         )
     )
-    emit("done", f"Backup abgeschlossen: {out_path.name} ({format_bytes(final_size)})", total_steps, total_steps, final_size)
+    emit("done", f"Backup completed: {out_path.name} ({format_bytes(final_size)})", total_steps, total_steps, final_size)
 
     return {
         "output_path": str(out_path),

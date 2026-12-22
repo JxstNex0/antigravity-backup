@@ -456,7 +456,7 @@ def scan_installation(
         else:
             # Implicit/orphaned project referenced by chats even without project JSON
             ws_uris = chat.get("workspace_uris", [])
-            inferred_name = f"Projekt {pid[:8]}"
+            inferred_name = f"Project {pid[:8]}"
             resources = []
             for idx, u in enumerate(ws_uris):
                 lp = uri_to_path(u)
@@ -546,32 +546,32 @@ def scan_installation(
 
     _add_cfg_item(
         "config_json",
-        "Einstellungen & Theme (config.json)",
-        "User-Settings, Theme-Farben, Berechtigungs-Presets & Plugin-Registry",
+        "Settings & Theme (config.json)",
+        "User settings, theme colors, permission presets, and plugin registry",
         [paths.config_json],
     )
     _add_cfg_item(
         "mcp_config",
-        "MCP-Server Konfiguration (mcp_config.json)",
-        "Verbundene MCP-Server & Tool-Integrationen",
+        "MCP Server Configuration (mcp_config.json)",
+        "Connected MCP servers and custom tool integrations",
         [paths.mcp_config_json],
     )
     _add_cfg_item(
         "antigravity_state",
-        "App-Status & Migrationen (antigravity_state.pbtxt)",
-        "Onboarding-Status, letztes Modell & interne Migrations-Flags",
+        "App State & Migrations (antigravity_state.pbtxt)",
+        "Onboarding state, last selected model, and internal migration flags",
         [paths.state_pbtxt],
     )
     _add_cfg_item(
         "global_rules_skills",
-        "Globale Rules, Skills & Hooks",
+        "Global Rules, Skills & Hooks",
         "GEMINI.md, AGENTS.md, ~/.gemini/config/rules, skills, workflows & hooks",
         [paths.config_dir / name for name in GLOBAL_RULE_SKILL_ENTRIES],
     )
     _add_cfg_item(
         "sidecars",
-        "Sidecars & Sidecar-Daten",
-        "Konfigurationen und Laufzeitdaten von Sidecars (z. B. Swarm Board)",
+        "Sidecars & Sidecar Data",
+        "Configurations and runtime data of sidecars (e.g. Swarm Board)",
         [paths.sidecars_config_dir, paths.sidecar_data_dir],
     )
 
@@ -628,8 +628,8 @@ def scan_installation(
         extras_list.append(
             {
                 "id": "scratch",
-                "label": "Scratch-Ordner (~/.gemini/antigravity/scratch)",
-                "description": "Lokale Scratch-Projekte und temporäre Arbeitsordner",
+                "label": "Scratch Folder (~/.gemini/antigravity/scratch)",
+                "description": "Local scratch projects and temporary workspace directories",
                 "file_count": fc,
                 "size_bytes": sz,
             }
@@ -640,7 +640,7 @@ def scan_installation(
             {
                 "id": "tempmedia",
                 "label": "Temp Media Storage (brain/tempmediaStorage)",
-                "description": "Zwischengespeicherte Bilder und Medien-Uploads",
+                "description": "Cached images and uploaded media assets",
                 "file_count": fc,
                 "size_bytes": sz,
             }
@@ -650,8 +650,8 @@ def scan_installation(
         extras_list.append(
             {
                 "id": "app_ui_state",
-                "label": "UI-Layout, Pins & Artefakt-Kommentare",
-                "description": "Sichere UI-Einstellungen aus app_storage.json (ohne Tokens/Cookies)",
+                "label": "UI Layout, Pins & Artifact Comments",
+                "description": "Safe UI preferences from app_storage.json (excludes tokens & cookies)",
                 "file_count": 1,
                 "size_bytes": len(encoded),
                 "keys": sorted(safe_app_storage.keys()),
@@ -786,14 +786,14 @@ def render_transcript_markdown(title: str, cid: str, messages: Sequence[Dict[str
         f"# {title}",
         "",
         f"- **Conversation ID**: `{cid}`",
-        f"- **Nachrichten**: {len(messages)}",
+        f"- **Messages**: {len(messages)}",
         "",
         "---",
         "",
     ]
     for m in messages:
         role_label = {
-            "user": "Benutzer",
+            "user": "User",
             "assistant": "Antigravity",
             "tool": "Tool",
             "system": "System",

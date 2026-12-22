@@ -11,6 +11,6 @@ elif command -v python >/dev/null 2>&1; then
 elif command -v uv >/dev/null 2>&1; then
   exec uv run --no-project python "$ENTRY" "$@"
 else
-  echo "Fehler: Python 3.9+ nicht gefunden." >&2
+  echo "Error: Python 3.9+ not found. Install Python 3 or uv." >&2
   exit 1
 fi

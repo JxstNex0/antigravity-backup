@@ -53,7 +53,7 @@ class JobManager:
                 "id": job_id,
                 "kind": kind,
                 "status": "running",
-                "progress": {"phase": "init", "message": "Starte...", "current": 0, "total": 0},
+                "progress": {"phase": "init", "message": "Starting...", "current": 0, "total": 0},
                 "result": None,
                 "error": None,
                 "started_at": datetime.datetime.now().isoformat(),
@@ -117,8 +117,8 @@ def _native_browse_dialog(mode: str = "folder", initial_dir: str = "") -> str:
                 "Add-Type -AssemblyName System.Windows.Forms; "
                 "$d = New-Object System.Windows.Forms.OpenFileDialog; "
                 f"$d.InitialDirectory = '{init.replace(chr(39), chr(39)*2)}'; "
-                "$d.Filter = 'Antigravity Backup (*.zip)|*.zip|Alle Dateien (*.*)|*.*'; "
-                "$d.Title = 'Antigravity Backup auswaehlen'; "
+                "$d.Filter = 'Antigravity Backup (*.zip)|*.zip|All Files (*.*)|*.*'; "
+                "$d.Title = 'Select Antigravity Backup'; "
                 "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }"
             )
         else:
@@ -126,7 +126,7 @@ def _native_browse_dialog(mode: str = "folder", initial_dir: str = "") -> str:
                 "Add-Type -AssemblyName System.Windows.Forms; "
                 "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
                 f"$d.SelectedPath = '{init.replace(chr(39), chr(39)*2)}'; "
-                "$d.Description = 'Ordner auswaehlen'; "
+                "$d.Description = 'Select Folder'; "
                 "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"
             )
         res = subprocess.run(
@@ -139,9 +139,9 @@ def _native_browse_dialog(mode: str = "folder", initial_dir: str = "") -> str:
 
     if system == "Darwin":
         if mode == "file":
-            script = 'POSIX path of (choose file with prompt "Antigravity Backup auswaehlen")'
+            script = 'POSIX path of (choose file with prompt "Select Antigravity Backup")'
         else:
-            script = 'POSIX path of (choose folder with prompt "Ordner auswaehlen")'
+            script = 'POSIX path of (choose folder with prompt "Select Folder")'
         res = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=120)
         return res.stdout.strip()
 
@@ -212,7 +212,7 @@ def create_server(
         def _check_csrf(self) -> bool:
             tok = self.headers.get("X-AGB-Token") or ""
             if tok != csrf_token:
-                self._send_json({"error": "Ungueltiger Sitzungs-Token"}, status=403)
+                self._send_json({"error": "Invalid session token"}, status=403)
                 return False
             return True
 
@@ -252,7 +252,7 @@ def create_server(
                     jid = route.split("/api/jobs/", 1)[1]
                     job = jobs.get(jid)
                     if not job:
-                        self._send_json({"error": "Job nicht gefunden"}, status=404)
+                        self._send_json({"error": "Job not found"}, status=404)
                         return
                     self._send_json(job)
                     return
@@ -270,7 +270,7 @@ def create_server(
                     self._send_json(read_live_chat_preview(paths, cid))
                     return
 
-                self._send_json({"error": "Nicht gefunden"}, status=HTTPStatus.NOT_FOUND)
+                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=500)
 
@@ -287,7 +287,7 @@ def create_server(
                 if route == "/api/inspect":
                     bpath = str(body.get("backup_path") or "").strip()
                     if not bpath:
-                        self._send_json({"error": "Kein Backup-Pfad angegeben"}, status=400)
+                        self._send_json({"error": "No backup path provided"}, status=400)
                         return
                     self._send_json(inspect_backup(bpath, paths))
                     return
@@ -391,7 +391,7 @@ def create_server(
                     with BackupReader(p) as r:
                         m = r.read_manifest()
                         if "manifest_version" not in m:
-                            raise ValueError("Kein gueltiges Antigravity-Backup.")
+                            raise ValueError("Not a valid Antigravity backup.")
                     if p.is_file():
                         p.unlink()
                     elif p.is_dir():
@@ -399,7 +399,7 @@ def create_server(
                     self._send_json({"ok": True})
                     return
 
-                self._send_json({"error": "Nicht gefunden"}, status=HTTPStatus.NOT_FOUND)
+                self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=500)
 
@@ -418,13 +418,13 @@ def run_webui(
     """Start the local Web UI server and open the browser."""
     server, url, _ = create_server(paths, default_backup_folder, port)
     print(f"\nAntigravity Backup & Restore Studio v{__version__}")
-    print(f"  Web-Oberflaeche: {url}")
-    print("  Beenden mit Strg+C\n", flush=True)
+    print(f"  Web UI : {url}")
+    print("  Press Ctrl+C to stop\n", flush=True)
     if open_browser:
         threading.Timer(0.35, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nServer beendet.")
+        print("\nServer stopped.")
     finally:
         server.server_close()

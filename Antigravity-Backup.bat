@@ -67,8 +67,8 @@ if exist "%USERPROFILE%\.local\bin\uv.exe" (
     exit /b %errorlevel%
 )
 
-echo [FEHLER] Keine Python 3.9+ Installation gefunden.
-echo Bitte installiere Python 3 (https://www.python.org) oder uv.
+echo [ERROR] No Python 3.9+ installation found.
+echo Please install Python 3 (https://www.python.org) or uv.
 pause
 exit /b 1
 

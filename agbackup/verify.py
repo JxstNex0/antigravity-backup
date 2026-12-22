@@ -17,7 +17,7 @@ class BackupReader:
     def __init__(self, backup_path: str | Path) -> None:
         self.path = Path(backup_path).expanduser().resolve()
         if not self.path.exists():
-            raise FileNotFoundError(f"Backup nicht gefunden: {self.path}")
+            raise FileNotFoundError(f"Backup not found: {self.path}")
         self.is_zip = self.path.is_file()
         self._zf: Optional[zipfile.ZipFile] = None
         if self.is_zip:
@@ -52,7 +52,7 @@ class BackupReader:
 
     def read_manifest(self) -> Dict[str, Any]:
         if not self.exists("manifest.json"):
-            raise ValueError(f"Kein gültiges Antigravity-Backup (manifest.json fehlt): {self.path}")
+            raise ValueError(f"Not a valid Antigravity backup (manifest.json missing): {self.path}")
         return json.loads(self.read_bytes("manifest.json").decode("utf-8"))
 
     def list_prefix(self, prefix: str) -> List[str]:
@@ -144,24 +144,24 @@ def verify_backup(
                 progress_cb(
                     {
                         "phase": "verify_hashes",
-                        "message": f"Prüfe Prüfsummen ({idx}/{total})...",
+                        "message": f"Verifying SHA-256 checksums ({idx}/{total})...",
                         "current": idx,
                         "total": total,
                     }
                 )
             if not reader.exists(arc_path):
-                errors.append(f"Datei fehlt im Backup: {arc_path}")
+                errors.append(f"Missing file in backup: {arc_path}")
                 continue
             actual_hash, actual_size = reader.sha256_of(arc_path)
             expected_hash = meta.get("sha256", "")
             expected_size = meta.get("size", -1)
             if expected_hash and actual_hash != expected_hash:
                 errors.append(
-                    f"SHA-256 Abweichung bei {arc_path}: erwartet {expected_hash[:12]}..., erhalten {actual_hash[:12]}..."
+                    f"SHA-256 mismatch for {arc_path}: expected {expected_hash[:12]}..., got {actual_hash[:12]}..."
                 )
             elif expected_size >= 0 and actual_size != expected_size:
                 errors.append(
-                    f"Größenabweichung bei {arc_path}: erwartet {expected_size}, erhalten {actual_size}"
+                    f"Size mismatch for {arc_path}: expected {expected_size}, got {actual_size}"
                 )
             checked_files += 1
             if arc_path.endswith(".db"):
@@ -175,7 +175,7 @@ def verify_backup(
                         progress_cb(
                             {
                                 "phase": "verify_sqlite",
-                                "message": f"Prüfe SQLite-Datenbank ({idx}/{len(db_arc_paths)}): {arc_db}",
+                                "message": f"Checking SQLite database ({idx}/{len(db_arc_paths)}): {arc_db}",
                                 "current": idx,
                                 "total": len(db_arc_paths),
                             }
@@ -187,11 +187,11 @@ def verify_backup(
                         try:
                             res = conn.execute("PRAGMA integrity_check").fetchone()
                             if not res or res[0] != "ok":
-                                errors.append(f"SQLite Integritätsfehler in {arc_db}: {res}")
+                                errors.append(f"SQLite integrity error in {arc_db}: {res}")
                         finally:
                             conn.close()
                     except sqlite3.Error as exc:
-                        errors.append(f"SQLite lesefehler in {arc_db}: {exc}")
+                        errors.append(f"SQLite read error in {arc_db}: {exc}")
                     finally:
                         try:
                             tmp_db.unlink()
