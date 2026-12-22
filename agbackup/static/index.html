@@ -385,6 +385,7 @@
     </nav>
 
     <div class="header-right">
+      <button class="btn btn-sm" id="btnOpenPaths" data-i18n="btn_paths">Paths</button>
       <div id="agyStatusPill" class="status-pill ok">
         <span class="dot"></span>
         <span id="agyStatusText">Checking...</span>
@@ -397,6 +398,11 @@
   </header>
 
   <main>
+    <div id="pathNotDetectedAlert" class="alert alert-warn" style="display:none; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+      <span data-i18n="warn_path_missing"><strong>Antigravity installation not detected automatically at the current path.</strong> Click <strong>Paths</strong> to select your <code>.gemini</code> folder manually (e.g. custom location or mounted drive).</span>
+      <button class="btn btn-sm btn-primary" onclick="openPathsModal()" data-i18n="btn_set_paths">Set Paths...</button>
+    </div>
+
     <!-- ================= TAB 1: BACKUP ================= -->
     <section id="tab-backup" class="tab-pane active">
       <div class="kpi-grid">
@@ -717,6 +723,29 @@
         restored_lbl: "restored", skipped_lbl: "skipped", written_lbl: "written",
         remapped_paths_lbl: "Remapped paths", safety_snap_lbl: "Safety snapshot",
         workspaces_lbl: "workspaces",
+        btn_paths: "Paths", btn_set_paths: "Set Paths...",
+        warn_path_missing: "<strong>Antigravity installation not detected automatically at the current path.</strong> Click <strong>Paths</strong> to select your <code>.gemini</code> folder manually (e.g. custom location or mounted drive).",
+        paths_modal_title: "Antigravity Installation Paths & Guide",
+        paths_gemini_lbl: "Antigravity Data Folder (.gemini)",
+        paths_appdata_lbl: "App UI State Folder (Antigravity AppData — optional)",
+        paths_detected_ok: "Detected", paths_detected_missing: "Not found",
+        paths_auto_btn: "Reset to Auto-Detect", paths_save_btn: "Apply & Rescan",
+        paths_guide_title: "Where to find Antigravity on any PC",
+        paths_guide_html: `<div style="font-size:12.5px; line-height:1.6;">
+          <div style="margin-bottom:8px;"><strong>1. Main Data Folder (<code>.gemini</code>)</strong> — contains <code>antigravity/</code> (chats, brain, artifacts) and <code>config/</code> (projects, plugins, MCP, settings):</div>
+          <ul style="margin:4px 0 10px 18px; padding:0;">
+            <li><strong>Windows:</strong> <code>%USERPROFILE%\\.gemini</code> (e.g. <code>C:\\Users\\&lt;YourName&gt;\\.gemini</code>) — press <code>Win + R</code>, type <code>%USERPROFILE%\\.gemini</code>, press Enter.</li>
+            <li><strong>macOS:</strong> <code>~/.gemini</code> (in Finder press <code>Cmd + Shift + .</code> to reveal hidden dot-folders).</li>
+            <li><strong>Linux:</strong> <code>~/.gemini</code></li>
+          </ul>
+          <div style="margin-bottom:8px;"><strong>2. App UI Folder (optional)</strong> — stores sidebar order, pins &amp; artifact comments (<code>app_storage.json</code>):</div>
+          <ul style="margin:4px 0 10px 18px; padding:0;">
+            <li><strong>Windows:</strong> <code>%APPDATA%\\Antigravity</code> (press <code>Win + R</code> → <code>%APPDATA%\\Antigravity</code>)</li>
+            <li><strong>macOS:</strong> <code>~/Library/Application Support/Antigravity</code></li>
+            <li><strong>Linux:</strong> <code>~/.config/Antigravity</code></li>
+          </ul>
+          <div class="small-muted">Tip: Recovering from an old hard drive or USB backup? Simply point the first field to <code>E:\\Users\\OldName\\.gemini</code> (selecting <code>.gemini\\antigravity</code> works too).</div>
+        </div>`,
       },
       de: {
         tab_backup: "Backup", tab_restore: "Wiederherstellen", tab_manage: "Verwalten",
@@ -785,6 +814,29 @@
         restored_lbl: "wiederhergestellt", skipped_lbl: "übersprungen", written_lbl: "geschrieben",
         remapped_paths_lbl: "Pfad-Umleitungen", safety_snap_lbl: "Sicherheits-Snapshot",
         workspaces_lbl: "Workspaces",
+        btn_paths: "Pfade", btn_set_paths: "Pfade setzen...",
+        warn_path_missing: "<strong>Antigravity-Installation am aktuellen Pfad nicht automatisch gefunden.</strong> Klicke auf <strong>Pfade</strong>, um deinen <code>.gemini</code>-Ordner manuell auszuwählen (z. B. benutzerdefinierter Ort oder alte Festplatte).",
+        paths_modal_title: "Antigravity-Pfade & Fundort-Guide",
+        paths_gemini_lbl: "Antigravity Haupt-Datenordner (.gemini)",
+        paths_appdata_lbl: "App-UI-Ordner (Antigravity AppData — optional)",
+        paths_detected_ok: "Gefunden", paths_detected_missing: "Nicht gefunden",
+        paths_auto_btn: "Automatisch erkennen", paths_save_btn: "Übernehmen & neu scannen",
+        paths_guide_title: "Wo findest du Antigravity auf jedem PC?",
+        paths_guide_html: `<div style="font-size:12.5px; line-height:1.6;">
+          <div style="margin-bottom:8px;"><strong>1. Haupt-Datenordner (<code>.gemini</code>)</strong> — enthält <code>antigravity/</code> (Chats, Brain, Artefakte) und <code>config/</code> (Projekte, Plugins, MCP, Einstellungen):</div>
+          <ul style="margin:4px 0 10px 18px; padding:0;">
+            <li><strong>Windows:</strong> <code>%USERPROFILE%\\.gemini</code> (z. B. <code>C:\\Users\\&lt;DeinName&gt;\\.gemini</code>) — drücke <code>Win + R</code>, gib <code>%USERPROFILE%\\.gemini</code> ein und drücke Enter.</li>
+            <li><strong>macOS:</strong> <code>~/.gemini</code> (im Finder mit <code>Cmd + Shift + .</code> versteckte Punkt-Ordner einblenden).</li>
+            <li><strong>Linux:</strong> <code>~/.gemini</code></li>
+          </ul>
+          <div style="margin-bottom:8px;"><strong>2. App-UI-Ordner (optional)</strong> — speichert Sidebar-Reihenfolge, Pins &amp; Artefakt-Kommentare (<code>app_storage.json</code>):</div>
+          <ul style="margin:4px 0 10px 18px; padding:0;">
+            <li><strong>Windows:</strong> <code>%APPDATA%\\Antigravity</code> (drücke <code>Win + R</code> → <code>%APPDATA%\\Antigravity</code>)</li>
+            <li><strong>macOS:</strong> <code>~/Library/Application Support/Antigravity</code></li>
+            <li><strong>Linux:</strong> <code>~/.config/Antigravity</code></li>
+          </ul>
+          <div class="small-muted">Tipp: Rettung von einer alten Festplatte? Wähle einfach <code>E:\\Users\\AlterName\\.gemini</code> aus (auch <code>.gemini\\antigravity</code> wird automatisch erkannt).</div>
+        </div>`,
       }
     };
 
@@ -1243,6 +1295,10 @@
       const scan = await apiGet(`/api/scan?exclude_preset=${encodeURIComponent(preset)}&custom_excludes=${encodeURIComponent(custom)}`);
       state.scan = scan;
       document.getElementById("hostPathSub").textContent = `${scan.host.os} · ${scan.host.gemini_dir} · v${APP_VERSION}`;
+      const missBanner = document.getElementById("pathNotDetectedAlert");
+      if (missBanner && scan.path_health) {
+        missBanner.style.display = scan.path_health.detected ? "none" : "flex";
+      }
       updateStatusPill();
       updateScanKPIHeaders();
       if (!preserveDir || !document.getElementById("bakDir").value) {
@@ -1778,6 +1834,68 @@
         openModal(t("chat_preview_title"), `<div class="alert alert-err">${esc(err.message)}</div>`, `<button class="btn" onclick="closeModal()">${t("btn_close")}</button>`);
       }
     }
+
+    // ---------- PATHS & GUIDE MODAL ----------
+    window.openPathsModal = async () => {
+      const h = await apiGet("/api/paths");
+      const badge = (ok, label) => `<span class="badge ${ok ? "badge-green" : "badge-amber"}">${ok ? "✓" : "!"} ${esc(label)}</span>`;
+      const bodyHtml = `
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          ${badge(h.gemini_exists, ".gemini")}
+          ${badge(h.antigravity_dir_exists, "antigravity/")}
+          ${badge(h.projects_dir_exists, "config/projects/")}
+          ${badge(h.conversations_dir_exists, "conversations/")}
+          ${badge(h.summaries_db_exists, "conversation_summaries.db")}
+          ${badge(h.app_storage_exists, "app_storage.json")}
+        </div>
+        <div class="field">
+          <label for="modGeminiDir">${t("paths_gemini_lbl")}</label>
+          <div class="input-row">
+            <input type="text" id="modGeminiDir" class="mono" value="${esc(h.gemini_dir)}" />
+            <button class="btn btn-sm" id="btnBrowseModGemini">${t("btn_browse")}</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="modAppdataDir">${t("paths_appdata_lbl")}</label>
+          <div class="input-row">
+            <input type="text" id="modAppdataDir" class="mono" value="${esc(h.appdata_dir)}" />
+            <button class="btn btn-sm" id="btnBrowseModAppdata">${t("btn_browse")}</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div style="font-weight:700; margin-bottom:8px;">${t("paths_guide_title")}</div>
+        <div class="alert alert-info" style="margin-bottom:0;">${t("paths_guide_html")}</div>
+      `;
+      const footHtml = `
+        <button class="btn" id="btnResetPathsAuto">${t("paths_auto_btn")}</button>
+        <button class="btn" onclick="closeModal()">${t("btn_close")}</button>
+        <button class="btn btn-primary" id="btnSavePaths">${t("paths_save_btn")}</button>
+      `;
+      openModal(t("paths_modal_title"), bodyHtml, footHtml);
+
+      document.getElementById("btnBrowseModGemini").onclick = async () => {
+        const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: document.getElementById("modGeminiDir").value });
+        if (r.path) document.getElementById("modGeminiDir").value = r.path;
+      };
+      document.getElementById("btnBrowseModAppdata").onclick = async () => {
+        const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: document.getElementById("modAppdataDir").value });
+        if (r.path) document.getElementById("modAppdataDir").value = r.path;
+      };
+      document.getElementById("btnResetPathsAuto").onclick = async () => {
+        await apiPost("/api/paths", { reset_default: true });
+        closeModal();
+        await loadScan(true);
+      };
+      document.getElementById("btnSavePaths").onclick = async () => {
+        await apiPost("/api/paths", {
+          gemini_dir: document.getElementById("modGeminiDir").value.trim(),
+          appdata_dir: document.getElementById("modAppdataDir").value.trim(),
+        });
+        closeModal();
+        await loadScan(true);
+      };
+    };
+    document.getElementById("btnOpenPaths").onclick = () => openPathsModal();
 
     // ---------- BOOT ----------
     (async () => {

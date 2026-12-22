@@ -131,18 +131,44 @@ def resolve_paths(
     appdata_dir: Optional[str | Path] = None,
 ) -> AntigravityPaths:
     """Resolve Antigravity installation paths with optional overrides."""
-    g_dir = Path(gemini_dir).expanduser().resolve() if gemini_dir else (Path.home() / ".gemini")
-    a_dir = (
-        Path(appdata_dir).expanduser().resolve()
-        if appdata_dir
-        else default_appdata_dir()
-    )
+    env_gemini = os.environ.get("ANTIGRAVITY_GEMINI_DIR") or os.environ.get("GEMINI_DIR")
+    env_appdata = os.environ.get("ANTIGRAVITY_APPDATA_DIR")
+
+    raw_g = gemini_dir or env_gemini
+    raw_a = appdata_dir or env_appdata
+
+    g_dir = Path(raw_g).expanduser().resolve() if raw_g else (Path.home() / ".gemini")
+    # Friendly tolerance: if user picks `~/.gemini/antigravity` directly, step up to `~/.gemini`
+    if g_dir.name.lower() == "antigravity" and (g_dir.parent / "config").exists():
+        g_dir = g_dir.parent
+
+    a_dir = Path(raw_a).expanduser().resolve() if raw_a else default_appdata_dir()
     return AntigravityPaths(
         gemini_dir=g_dir,
         antigravity_dir=g_dir / "antigravity",
         config_dir=g_dir / "config",
         appdata_dir=a_dir,
     )
+
+
+def inspect_path_health(paths: AntigravityPaths) -> Dict[str, object]:
+    """Return existence diagnostics for an Antigravity installation."""
+    return {
+        "os": platform.system(),
+        "gemini_dir": str(paths.gemini_dir),
+        "gemini_exists": paths.gemini_dir.exists(),
+        "antigravity_dir_exists": paths.antigravity_dir.exists(),
+        "config_dir_exists": paths.config_dir.exists(),
+        "projects_dir_exists": paths.projects_dir.exists(),
+        "conversations_dir_exists": paths.conversations_dir.exists(),
+        "summaries_db_exists": paths.summaries_db.exists(),
+        "appdata_dir": str(paths.appdata_dir) if paths.appdata_dir else "",
+        "appdata_exists": bool(paths.appdata_dir and paths.appdata_dir.exists()),
+        "app_storage_exists": bool(paths.app_storage_json and paths.app_storage_json.exists()),
+        "default_gemini_dir": str(Path.home() / ".gemini"),
+        "default_appdata_dir": str(default_appdata_dir()),
+        "detected": paths.antigravity_dir.exists() or paths.config_dir.exists(),
+    }
 
 
 def uri_to_path(uri: str) -> str:

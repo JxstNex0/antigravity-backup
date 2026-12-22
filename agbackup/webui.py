@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, Optional
 
 from . import __version__
 from .backup import create_backup
-from .paths import AntigravityPaths, default_backup_dir
+from .paths import AntigravityPaths, default_backup_dir, inspect_path_health, resolve_paths
 from .restore import (
     inspect_backup,
     list_backups_in_dir,
@@ -177,6 +177,12 @@ def create_server(
     csrf_token = secrets.token_urlsafe(24)
     jobs = JobManager()
     bdir = (default_backup_folder or default_backup_dir()).expanduser()
+    active_paths = [paths]  # Mutable single-element holder for live path switching in Web UI
+    paths_lock = threading.Lock()
+
+    def _get_paths() -> AntigravityPaths:
+        with paths_lock:
+            return active_paths[0]
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -229,12 +235,18 @@ def create_server(
                     self._send_text(html, content_type="text/html; charset=utf-8")
                     return
 
+                if route == "/api/paths":
+                    self._send_json(inspect_path_health(_get_paths()))
+                    return
+
                 if route == "/api/scan":
                     preset = (qs.get("exclude_preset") or ["smart"])[0]
                     custom_raw = (qs.get("custom_excludes") or [""])[0]
                     custom = [x.strip() for x in custom_raw.split(",") if x.strip()]
-                    data = scan_installation(paths, exclude_preset=preset, custom_excludes=custom)
+                    cur_paths = _get_paths()
+                    data = scan_installation(cur_paths, exclude_preset=preset, custom_excludes=custom)
                     data["default_backup_dir"] = str(bdir)
+                    data["path_health"] = inspect_path_health(cur_paths)
                     self._send_json(data)
                     return
 
@@ -259,15 +271,16 @@ def create_server(
 
                 if route.startswith("/api/chat-preview/live/"):
                     rest = route.split("/api/chat-preview/live/", 1)[1]
+                    cur_paths = _get_paths()
                     if rest.endswith("/markdown"):
                         cid = rest[: -len("/markdown")]
                         title = (qs.get("title") or [cid])[0]
-                        prev = read_live_chat_preview(paths, cid, max_messages=500)
+                        prev = read_live_chat_preview(cur_paths, cid, max_messages=500)
                         md = render_transcript_markdown(title, cid, prev.get("messages") or [])
                         self._send_text(md, content_type="text/markdown; charset=utf-8", filename=f"chat-{cid[:8]}.md")
                         return
                     cid = rest
-                    self._send_json(read_live_chat_preview(paths, cid))
+                    self._send_json(read_live_chat_preview(cur_paths, cid))
                     return
 
                 self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
@@ -284,12 +297,24 @@ def create_server(
             try:
                 body = self._read_json_body()
 
+                if route == "/api/paths":
+                    if body.get("reset_default"):
+                        new_p = resolve_paths()
+                    else:
+                        g_in = str(body.get("gemini_dir") or "").strip() or None
+                        a_in = str(body.get("appdata_dir") or "").strip() or None
+                        new_p = resolve_paths(gemini_dir=g_in, appdata_dir=a_in)
+                    with paths_lock:
+                        active_paths[0] = new_p
+                    self._send_json(inspect_path_health(new_p))
+                    return
+
                 if route == "/api/inspect":
                     bpath = str(body.get("backup_path") or "").strip()
                     if not bpath:
                         self._send_json({"error": "No backup path provided"}, status=400)
                         return
-                    self._send_json(inspect_backup(bpath, paths))
+                    self._send_json(inspect_backup(bpath, _get_paths()))
                     return
 
                 if route == "/api/chat-preview/backup":
@@ -320,9 +345,11 @@ def create_server(
 
                     out_path = dest_dir / name
 
+                    cur_paths = _get_paths()
+
                     def _run_backup(cb: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
                         return create_backup(
-                            paths=paths,
+                            paths=cur_paths,
                             output_path=out_path,
                             selection=selection,
                             fmt=fmt,
@@ -344,10 +371,12 @@ def create_server(
                     safety = bool(body.get("create_safety_snapshot", True))
                     dry_run = bool(body.get("dry_run", False))
 
+                    cur_paths = _get_paths()
+
                     def _run_restore(cb: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
                         return restore_backup(
                             backup_path=bpath,
-                            target_paths=paths,
+                            target_paths=cur_paths,
                             selection=selection,
                             conflict_mode=conflict_mode,
                             create_safety_snapshot=safety,

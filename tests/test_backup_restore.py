@@ -558,6 +558,28 @@ class TestAntigravityBackupTool(unittest.TestCase):
                 scan = json.loads(urllib.request.urlopen(url + "/api/scan").read().decode("utf-8"))
                 self.assertEqual(scan["summary"]["project_count"], 2)
 
+                # GET /api/paths returns live diagnostics
+                p_health = json.loads(urllib.request.urlopen(url + "/api/paths").read().decode("utf-8"))
+                self.assertTrue(p_health["detected"])
+                self.assertTrue(p_health["summaries_db_exists"])
+
+                # POST /api/paths switches installation directory live (including auto stepping up from .gemini/antigravity)
+                alt_paths, _, _ = _create_sandbox_installation(root / "alt_source")
+                req_set_p = urllib.request.Request(
+                    url + "/api/paths",
+                    data=json.dumps(
+                        {
+                            "gemini_dir": str(alt_paths.antigravity_dir),
+                            "appdata_dir": str(alt_paths.appdata_dir),
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-AGB-Token": token},
+                    method="POST",
+                )
+                switched = json.loads(urllib.request.urlopen(req_set_p).read().decode("utf-8"))
+                self.assertTrue(switched["detected"])
+                self.assertEqual(Path(switched["gemini_dir"]).resolve(), alt_paths.gemini_dir.resolve())
+
                 # POST without CSRF token must return 403
                 req_no_tok = urllib.request.Request(
                     url + "/api/backup/start",

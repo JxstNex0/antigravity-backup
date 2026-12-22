@@ -115,7 +115,29 @@ python3 antigravity_backup.py export-chat <conversation-uuid> \
   -o chat-transcript.md
 ```
 
-Run `python3 antigravity_backup.py <command> --help` for all options (including `--gemini-dir` and `--appdata-dir` custom installation overrides).
+Run `python3 antigravity_backup.py <command> --help` for all options.
+
+---
+
+## Auto-Detection & Manual Paths Guide
+
+Antigravity Backup Studio **automatically detects** standard Antigravity installations on **Windows, macOS, and Linux**.
+
+If your installation is in a non-standard location — or you are recovering data from an old/external hard drive — you can set the paths manually at any time:
+
+- **In the Browser Web UI:** Click **`Paths`** in the top-right header (includes live folder health badges, native Browse pickers, 1-click Auto-Detect reset, and a built-in OS guide).
+- **Via CLI flags:** `--gemini-dir <path>` and `--appdata-dir <path>`
+- **Via environment variables:** `ANTIGRAVITY_GEMINI_DIR` and `ANTIGRAVITY_APPDATA_DIR`
+
+### Where Antigravity Stores Its Data
+
+| OS | Main Data Folder (`.gemini` — required) | App UI Folder (`Antigravity` — optional) | How to Open Quickly |
+| :--- | :--- | :--- | :--- |
+| **Windows** | `%USERPROFILE%\.gemini` *(e.g. `C:\Users\<Name>\.gemini`)* | `%APPDATA%\Antigravity` *(e.g. `C:\Users\<Name>\AppData\Roaming\Antigravity`)* | Press `Win + R`, paste `%USERPROFILE%\.gemini`, press Enter |
+| **macOS** | `~/.gemini` | `~/Library/Application Support/Antigravity` | In Finder press `Cmd + Shift + G` and enter `~/.gemini` (use `Cmd + Shift + .` to show hidden dot-folders) |
+| **Linux** | `~/.gemini` | `$XDG_CONFIG_HOME/Antigravity` or `~/.config/Antigravity` | Open `~/.gemini` in your file manager or terminal |
+
+> **Tip:** If you accidentally select `.gemini/antigravity` instead of `.gemini`, the tool detects this automatically and steps up to `.gemini`.
 
 ---
 
