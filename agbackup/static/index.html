@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Backup &amp; Restore Studio</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --bg-elev: #161922;
+      --bg-card: #1b1f2b;
+      --bg-hover: #232939;
+      --border: #2a3142;
+      --border-strong: #3a445c;
+      --text: #eef1f7;
+      --text-dim: #9aa4b8;
+      --text-muted: #6f7a90;
+      --accent: #e08b3e;
+      --accent-hover: #f09c4f;
+      --accent-soft: rgba(224, 139, 62, 0.14);
+      --cyan: #4cc2ff;
+      --cyan-soft: rgba(76, 194, 255, 0.13);
+      --green: #3ddc97;
+      --green-soft: rgba(61, 220, 151, 0.14);
+      --amber: #f5b942;
+      --amber-soft: rgba(245, 185, 66, 0.14);
+      --red: #f06565;
+      --red-soft: rgba(240, 101, 101, 0.14);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), #b65322);
+      display: grid; place-items: center;
+      font-weight: 800; color: #120d08; font-size: 16px;
+      box-shadow: 0 4px 14px rgba(224, 139, 62, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
+
+    .tabs {
+      display: flex; gap: 6px; background: var(--bg-elev);
+      padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: 0; background: transparent; color: var(--text-dim);
+      padding: 8px 16px; border-radius: 7px; font-weight: 600; font-size: 13px;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--bg-hover); }
+    .tab-btn.active {
+      background: var(--accent); color: #140d07;
+      box-shadow: 0 2px 10px rgba(224, 139, 62, 0.3);
+    }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .status-pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .status-pill.ok { background: var(--green-soft); color: var(--green); border-color: rgba(61,220,151,0.3); }
+    .status-pill.ok .dot { background: var(--green); }
+    .status-pill.warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,185,66,0.35); }
+    .status-pill.warn .dot { background: var(--amber); }
+
+    main {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 20px 24px 60px;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--text-dim); margin-bottom: 4px; }
+    .kpi .value { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi .hint { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Two-column workspace */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .panel.sticky { position: sticky; top: 76px; }
+    .panel h2 {
+      margin: 0 0 12px; font-size: 15px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .panel h3 { margin: 16px 0 8px; font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin-bottom: 14px;
+    }
+    .search-input {
+      flex: 1 1 220px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px 12px; font-size: 13px; outline: none;
+    }
+    .search-input:focus, input[type="text"]:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card); color: var(--text);
+      padding: 7px 12px; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.14s ease; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg-hover); border-color: #536180; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-primary {
+      background: var(--accent); border-color: var(--accent); color: #140d07;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-cyan {
+      background: var(--cyan-soft); border-color: rgba(76,194,255,0.4); color: var(--cyan);
+    }
+    .btn-cyan:hover:not(:disabled) { background: rgba(76,194,255,0.22); }
+    .btn-danger {
+      background: var(--red-soft); border-color: rgba(240,101,101,0.4); color: var(--red);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(240,101,101,0.24); }
+    .btn-block { width: 100%; padding: 10px 14px; font-size: 14px; }
+
+    /* Form controls */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; font-weight: 600; }
+    .input-row { display: flex; gap: 6px; }
+    input[type="text"], select, textarea {
+      width: 100%;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 7px 10px; font-size: 13px; font-family: var(--sans); outline: none;
+    }
+    input.mono { font-family: var(--mono); font-size: 12px; }
+    input[type="checkbox"], input[type="radio"] {
+      accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; margin: 0;
+    }
+    .check-label {
+      display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+      user-select: none; font-size: 13px;
+    }
+
+    /* Section blocks */
+    .section-card {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .section-header .left { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+    .section-body { padding: 10px 12px; }
+
+    /* Project Item */
+    .project-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-elev);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .project-item:last-child { margin-bottom: 0; }
+    .project-head {
+      padding: 10px 12px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .project-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .project-name { font-weight: 700; font-size: 14px; }
+    .project-path {
+      font-family: var(--mono); font-size: 11px; color: var(--text-muted);
+      margin-top: 3px; word-break: break-all;
+    }
+    .project-toggles {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.18);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .remap-box {
+      padding: 8px 12px;
+      background: rgba(76, 194, 255, 0.05);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .remap-box .lbl { font-size: 11px; color: var(--cyan); font-weight: 600; min-width: 72px; }
+    .remap-box input { flex: 1 1 240px; padding: 5px 8px; font-size: 12px; }
+
+    /* Chat list */
+    .chat-list {
+      border-top: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.12);
+    }
+    .chat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(42, 49, 66, 0.65);
+    }
+    .chat-row:last-child { border-bottom: 0; }
+    .chat-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .chat-row.subagent {
+      padding-left: 34px;
+      background: rgba(0, 0, 0, 0.18);
+      font-size: 12px;
+    }
+    .chat-main { display: flex; align-items: flex-start; gap: 9px; min-width: 0; flex: 1; }
+    .chat-info { min-width: 0; flex: 1; }
+    .chat-title {
+      font-weight: 600; color: var(--text);
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .chat-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .chat-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(255,255,255,0.06); color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(224,139,62,0.35); }
+    .badge-cyan { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(76,194,255,0.35); }
+    .badge-green { background: var(--green-soft); color: var(--green); border-color: rgba(61,220,151,0.35); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,185,66,0.35); }
+    .badge-red { background: var(--red-soft); color: var(--red); border-color: rgba(240,101,101,0.35); }
+
+    /* Alert banners */
+    .alert {
+      padding: 10px 13px; border-radius: 8px; font-size: 12.5px;
+      margin-bottom: 12px; border: 1px solid var(--border);
+    }
+    .alert-warn { background: var(--amber-soft); border-color: rgba(245,185,66,0.4); color: #ffe3a3; }
+    .alert-ok { background: var(--green-soft); border-color: rgba(61,220,151,0.35); color: #bff7dd; }
+    .alert-err { background: var(--red-soft); border-color: rgba(240,101,101,0.4); color: #ffc8c8; }
+    .alert-info { background: var(--cyan-soft); border-color: rgba(76,194,255,0.35); color: #cdeeff; }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: 12px; padding: 12px; border-radius: 8px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .progress-track {
+      width: 100%; height: 8px; background: var(--bg-card);
+      border-radius: 999px; overflow: hidden; margin: 8px 0;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--cyan));
+      transition: width 0.2s ease;
+    }
+    .progress-msg { font-size: 12px; color: var(--text-dim); word-break: break-word; }
+
+    /* Simple item rows (config/plugins/extras) */
+    .simple-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 6px; border-bottom: 1px solid rgba(42,49,66,0.5);
+    }
+    .simple-row:last-child { border-bottom: 0; }
+    .simple-desc { font-size: 11.5px; color: var(--text-muted); }
+
+    /* Manage table */
+    .backup-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .backup-card .b-name { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .backup-card .b-meta { font-size: 12px; color: var(--text-dim); margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .backup-card .b-path { font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-top: 3px; word-break: break-all; }
+    .backup-card .b-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(5, 7, 11, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-elev); border: 1px solid var(--border-strong);
+      border-radius: 12px; width: min(860px, 100%); max-height: 86vh;
+      display: flex; flex-direction: column; box-shadow: var(--shadow);
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 15px; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-foot {
+      padding: 12px 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .msg-bubble {
+      padding: 10px 12px; border-radius: 8px; margin-bottom: 10px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      white-space: pre-wrap; word-break: break-word; font-size: 13px;
+    }
+    .msg-bubble.user { border-color: rgba(224,139,62,0.4); background: rgba(224,139,62,0.08); }
+    .msg-bubble .msg-role { font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px; }
+
+    .empty { text-align: center; color: var(--text-muted); padding: 28px 12px; }
+    .expand-btn {
+      background: transparent; border: 0; color: var(--cyan); cursor: pointer;
+      font-size: 12px; font-weight: 600; padding: 2px 4px;
+    }
+    .expand-btn:hover { text-decoration: underline; }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+    .small-muted { font-size: 11.5px; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">AG</div>
+      <div>
+        <h1>Antigravity Backup &amp; Restore Studio</h1>
+        <div class="sub" id="hostPathSub">Lade Installation...</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="backup">Backup erstellen</button>
+      <button class="tab-btn" data-tab="restore">Wiederherstellen</button>
+      <button class="tab-btn" data-tab="manage">Backups verwalten</button>
+    </nav>
+
+    <div id="agyStatusPill" class="status-pill ok">
+      <span class="dot"></span>
+      <span>Prüfe Status...</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= TAB 1: BACKUP ================= -->
+    <section id="tab-backup" class="tab-pane active">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">Projekte gefunden</div>
+          <div class="value" id="kpiProjects">–</div>
+          <div class="hint" id="kpiProjectsHint">Workspaces &amp; Sidecars</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Chats &amp; Verläufe</div>
+          <div class="value" id="kpiChats">–</div>
+          <div class="hint" id="kpiChatsHint">inkl. Artefakte &amp; Subagents</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Plugins &amp; Config</div>
+          <div class="value" id="kpiPlugins">–</div>
+          <div class="hint">Themes, MCP, Rules &amp; Skills</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Auswahl-Größe (geschätzt)</div>
+          <div class="value" id="kpiSelectedSize">–</div>
+          <div class="hint" id="kpiSelectedCounts">Wähle Elemente unten</div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <!-- Left: Selection Tree -->
+        <div class="panel">
+          <h2>
+            <span>Was soll gesichert werden?</span>
+            <button class="btn btn-sm" id="btnRefreshScan">Neu scannen</button>
+          </h2>
+
+          <div class="toolbar">
+            <input type="text" class="search-input" id="backupSearch" placeholder="Projekte oder Chats filtern..." />
+            <button class="btn btn-sm" id="btnBakSelAll">Alles</button>
+            <button class="btn btn-sm" id="btnBakSelProjChats">Projekte &amp; Chats</button>
+            <button class="btn btn-sm" id="btnBakSelChatsOnly">Nur Chats</button>
+            <button class="btn btn-sm" id="btnBakSelNone">Nichts</button>
+          </div>
+
+          <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label class="check-label">
+              <input type="checkbox" id="chkBakShowSubagents" />
+              <span class="small-muted">Subagent-Unterchats einzeln anzeigen (standardmäßig automatisch mit Haupt-Chat verknüpft)</span>
+            </label>
+            <span class="badge badge-green">Sicherheit: Tokens &amp; Caches ausgeschlossen</span>
+          </div>
+
+          <div id="backupTreeContainer">
+            <div class="empty">Scanne lokale Antigravity-Installation...</div>
+          </div>
+        </div>
+
+        <!-- Right: Backup Settings -->
+        <aside class="panel sticky">
+          <h2>Backup-Einstellungen</h2>
+
+          <div class="field">
+            <label for="bakDir">Zielordner</label>
+            <div class="input-row">
+              <input type="text" id="bakDir" class="mono" />
+              <button class="btn btn-sm" id="btnBrowseBakDir">Ordner...</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="bakName">Backup-Name</label>
+            <input type="text" id="bakName" class="mono" />
+          </div>
+
+          <div class="field">
+            <label for="bakFormat">Format</label>
+            <select id="bakFormat">
+              <option value="zip">Portables ZIP-Archiv (.agbackup.zip)</option>
+              <option value="folder">Ordner (unkomprimiert / ideal für Sync)</option>
+            </select>
+          </div>
+
+          <div class="field" id="bakCompressField">
+            <label class="check-label">
+              <input type="checkbox" id="bakCompress" checked />
+              <span>ZIP-Kompression aktivieren (kleinere Datei)</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="bakExcludePreset">Dateiausschluss für Projekt-Code</label>
+            <select id="bakExcludePreset">
+              <option value="smart">Smart (ohne node_modules, .venv, dist, build, __pycache__)</option>
+              <option value="full">Vollständig (100% alle Dateien im Projektordner)</option>
+              <option value="custom">Benutzerdefiniert (nur eigene Muster)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="bakCustomExcludes">Zusätzliche Ausschlüsse (kommagetrennt)</label>
+            <input type="text" id="bakCustomExcludes" class="mono" placeholder="z. B. *.log, temp, *.mp4" />
+          </div>
+
+          <div class="field">
+            <label for="bakNote">Optionale Notiz</label>
+            <input type="text" id="bakNote" placeholder="z. B. Vor PC-Wechsel / Meilenstein v2" />
+          </div>
+
+          <button class="btn btn-primary btn-block" id="btnStartBackup">Backup jetzt starten</button>
+
+          <div id="bakProgressBox" class="progress-wrap" style="display:none;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600;">
+              <span id="bakProgressPhase">Läuft...</span>
+              <span id="bakProgressPct">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="bakProgressBar"></div></div>
+            <div class="progress-msg" id="bakProgressMsg"></div>
+          </div>
+
+          <div id="bakResultBox" style="margin-top:12px;"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: RESTORE ================= -->
+    <section id="tab-restore" class="tab-pane">
+      <div class="panel" style="margin-bottom:16px;">
+        <h2>Backup-Quelle auswählen</h2>
+        <div class="toolbar" style="margin-bottom:0;">
+          <select id="resQuickSelect" style="flex: 1 1 280px;">
+            <option value="">-- Gespeichertes Backup auswählen --</option>
+          </select>
+          <input type="text" id="resBackupPath" class="mono" style="flex: 2 1 320px;" placeholder="Pfad zu .agbackup.zip oder Backup-Ordner..." />
+          <button class="btn btn-sm" id="btnBrowseResFile">ZIP wählen...</button>
+          <button class="btn btn-sm" id="btnBrowseResFolder">Ordner wählen...</button>
+          <button class="btn btn-primary btn-sm" id="btnLoadBackup">Laden</button>
+        </div>
+      </div>
+
+      <div id="restoreRunningAlert" class="alert alert-warn" style="display:none;">
+        <strong>Hinweis: Antigravity läuft aktuell.</strong> Schließe Antigravity idealerweise vor der Wiederherstellung (oder starte es direkt danach neu), damit wiederhergestellte Chats, Projekte und UI-Daten nicht beim Beenden überschrieben werden.
+      </div>
+
+      <div id="restoreWorkspace" style="display:none;">
+        <div id="resManifestBanner" class="alert alert-info"></div>
+
+        <div class="layout">
+          <!-- Left: Restore Selection Tree -->
+          <div class="panel">
+            <h2>
+              <span>Auswählen, was wiederhergestellt wird</span>
+              <span class="small-muted" id="resSelectionSummary"></span>
+            </h2>
+
+            <div class="toolbar">
+              <input type="text" class="search-input" id="restoreSearch" placeholder="Im Backup nach Projekten oder Chats suchen..." />
+              <button class="btn btn-sm" id="btnResSelAll">Alles</button>
+              <button class="btn btn-sm" id="btnResSelMissing">Nur fehlende (Neu)</button>
+              <button class="btn btn-sm" id="btnResSelChatsOnly">Nur Chats</button>
+              <button class="btn btn-sm" id="btnResSelNone">Nichts</button>
+            </div>
+
+            <div id="restoreTreeContainer"></div>
+          </div>
+
+          <!-- Right: Restore Options -->
+          <aside class="panel sticky">
+            <h2>Wiederherstellungs-Optionen</h2>
+
+            <div class="field">
+              <label>Verhalten bei bereits vorhandenen Daten</label>
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+                <label class="check-label">
+                  <input type="radio" name="resConflict" value="overwrite" checked />
+                  <span><strong>Überschreiben</strong> (Backup-Stand wiederherstellen)</span>
+                </label>
+                <label class="check-label">
+                  <input type="radio" name="resConflict" value="skip" />
+                  <span><strong>Vorhandene überspringen</strong> (nur fehlende ergänzen)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <label class="check-label">
+                <input type="checkbox" id="resSafetySnapshot" checked />
+                <span>Sicherheits-Snapshot vor Restore anlegen</span>
+              </label>
+              <div class="small-muted" style="margin-left:22px; margin-top:2px;">
+                Sichert aktuelle Datenbanken &amp; Projekt-Configs in <code>~/.gemini/antigravity-restore-safety/</code>.
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button class="btn btn-cyan btn-block" id="btnDryRunRestore">Vorschau (Dry-Run)</button>
+              <button class="btn btn-primary btn-block" id="btnStartRestore">Ausgewählte wiederherstellen</button>
+            </div>
+
+            <div id="resProgressBox" class="progress-wrap" style="display:none;">
+              <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600;">
+                <span id="resProgressPhase">Läuft...</span>
+                <span id="resProgressPct">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="resProgressBar"></div></div>
+              <div class="progress-msg" id="resProgressMsg"></div>
+            </div>
+
+            <div id="resResultBox" style="margin-top:12px;"></div>
+          </aside>
+        </div>
+      </div>
+
+      <div id="restoreEmptyState" class="panel empty">
+        Wähle oben ein gespeichertes Backup aus oder lade eine beliebige <code>.agbackup.zip</code>-Datei bzw. einen Backup-Ordner.
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: MANAGE ================= -->
+    <section id="tab-manage" class="tab-pane">
+      <div class="panel">
+        <h2>
+          <span>Gespeicherte Backups &amp; Integritätsprüfung</span>
+          <button class="btn btn-sm" id="btnRefreshBackups">Aktualisieren</button>
+        </h2>
+        <div class="toolbar">
+          <input type="text" id="manageDir" class="mono" style="flex:1 1 340px;" />
+          <button class="btn btn-sm" id="btnBrowseManageDir">Ordner wählen...</button>
+          <button class="btn btn-sm" id="btnOpenManageDir">Im Explorer öffnen</button>
+        </div>
+        <div id="verifyResultBox"></div>
+        <div id="manageListContainer">
+          <div class="empty">Lade Backups...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for Chat Preview & Dry-Run -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">Vorschau</h3>
+        <button class="btn btn-sm" id="btnCloseModal">Schließen</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <script>
+    const CSRF_TOKEN = "__AGB_CSRF_TOKEN__";
+    const APP_VERSION = "__AGB_VERSION__";
+
+    const state = {
+      scan: null,
+      bakSel: {
+        projects: {},        // pid -> { config, files, chats: Set, expanded }
+        standalone: new Set(),
+        global: new Set(),
+        plugins: new Set(),
+        extras: new Set(),
+      },
+      resInspect: null,
+      resSel: {
+        projects: {},        // pid -> { config, files, chats: Set, targetPaths: {}, expanded }
+        standalone: new Set(),
+        global: new Set(),
+        plugins: new Set(),
+        extras: new Set(),
+      },
+      backupsList: [],
+    };
+
+    // ---------- Helpers ----------
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtBytes(n) {
+      let v = Math.max(0, Number(n) || 0);
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      for (const u of units) {
+        if (v < 1024 || u === "TB") return u === "B" ? `${Math.round(v)} B` : `${v.toFixed(1)} ${u}`;
+        v /= 1024;
+      }
+      return `${n} B`;
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "–";
+      return String(iso).replace("T", " ").slice(0, 19);
+    }
+
+    function defaultBackupName() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, "0");
+      return `antigravity-backup_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+    }
+
+    async function apiGet(url) {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function apiPost(url, body = {}) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AGB-Token": CSRF_TOKEN,
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function pollJob(jobId, onProgress) {
+      while (true) {
+        const job = await apiGet(`/api/jobs/${jobId}`);
+        if (onProgress && job.progress) onProgress(job.progress);
+        if (job.status === "done") return job.result;
+        if (job.status === "error") throw new Error(job.error || "Unbekannter Fehler");
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+
+    function openModal(title, bodyHtml, footHtml = "") {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = bodyHtml;
+      document.getElementById("modalFoot").innerHTML = footHtml;
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalBackdrop").classList.remove("open");
+    }
+    document.getElementById("btnCloseModal").onclick = closeModal;
+    document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modalBackdrop") closeModal();
+    });
+
+    // ---------- Tabs ----------
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "manage" || btn.dataset.tab === "restore") {
+          loadBackupsList();
+        }
+      });
+    });
+
+    // ---------- SCAN & BACKUP TAB ----------
+    function initBackupSelection(scan, mode = "all") {
+      state.bakSel.projects = {};
+      state.bakSel.standalone = new Set();
+      state.bakSel.global = new Set();
+      state.bakSel.plugins = new Set();
+      state.bakSel.extras = new Set();
+
+      for (const p of scan.projects) {
+        const selectProj = mode === "all" || mode === "proj_chats";
+        const selectChats = mode === "all" || mode === "proj_chats" || mode === "chats_only";
+        state.bakSel.projects[p.id] = {
+          config: selectProj && p.has_config,
+          files: selectProj && p.resources && p.resources.some((r) => r.exists),
+          chats: new Set(selectChats ? p.chats.map((c) => c.id) : []),
+          expanded: p.chats.length > 0 && p.chats.length <= 8,
+        };
+      }
+      if (mode === "all" || mode === "proj_chats" || mode === "chats_only") {
+        scan.standalone_chats.forEach((c) => state.bakSel.standalone.add(c.id));
+      }
+      if (mode === "all") {
+        scan.global_config.forEach((g) => state.bakSel.global.add(g.id));
+        scan.plugins.forEach((pl) => state.bakSel.plugins.add(pl.id));
+        scan.extras.forEach((ex) => state.bakSel.extras.add(ex.id));
+      }
+    }
+
+    function updateBackupKPIs() {
+      const scan = state.scan;
+      if (!scan) return;
+      let bytes = 0;
+      let projCnt = 0;
+      let chatCnt = 0;
+
+      for (const p of scan.projects) {
+        const ps = state.bakSel.projects[p.id];
+        if (!ps) continue;
+        if (ps.config || ps.files || ps.chats.size > 0) projCnt++;
+        if (ps.config) bytes += p.config_size || 0;
+        if (ps.files) bytes += p.workspace_size_bytes || 0;
+        for (const c of p.chats) {
+          if (ps.chats.has(c.id)) {
+            chatCnt++;
+            bytes += c.subtree_size_bytes || 0;
+          }
+        }
+      }
+      for (const c of scan.standalone_chats) {
+        if (state.bakSel.standalone.has(c.id)) {
+          chatCnt++;
+          bytes += c.subtree_size_bytes || 0;
+        }
+      }
+      for (const g of scan.global_config) {
+        if (state.bakSel.global.has(g.id)) bytes += g.size_bytes || 0;
+      }
+      for (const pl of scan.plugins) {
+        if (state.bakSel.plugins.has(pl.id)) bytes += pl.size_bytes || 0;
+      }
+      for (const ex of scan.extras) {
+        if (state.bakSel.extras.has(ex.id)) bytes += ex.size_bytes || 0;
+      }
+
+      document.getElementById("kpiSelectedSize").textContent = fmtBytes(bytes);
+      document.getElementById("kpiSelectedCounts").textContent =
+        `${projCnt} Projekte · ${chatCnt} Haupt-Chats · ${state.bakSel.plugins.size} Plugins`;
+    }
+
+    function renderBackupTree() {
+      const scan = state.scan;
+      const container = document.getElementById("backupTreeContainer");
+      if (!scan) return;
+
+      const q = (document.getElementById("backupSearch").value || "").trim().toLowerCase();
+      const showSub = document.getElementById("chkBakShowSubagents").checked;
+
+      let html = "";
+
+      // 1. Projects
+      const filteredProjects = scan.projects.filter((p) => {
+        if (!q) return true;
+        if (p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)) return true;
+        return p.chats.some((c) => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
+      });
+
+      html += `<div class="section-card">
+        <div class="section-header">
+          <div class="left">
+            <span>Projekte (${filteredProjects.length})</span>
+          </div>
+          <span class="small-muted">Config, Code-Dateien &amp; Projekt-Chats getrennt wählbar</span>
+        </div>
+        <div class="section-body">`;
+
+      if (filteredProjects.length === 0) {
+        html += `<div class="empty">Keine Projekte gefunden.</div>`;
+      } else {
+        for (const p of filteredProjects) {
+          const ps = state.bakSel.projects[p.id];
+          const allSelected =
+            (!p.has_config || ps.config) &&
+            (!p.resources.some((r) => r.exists) || ps.files) &&
+            ps.chats.size === p.chats.length;
+          const anySelected = ps.config || ps.files || ps.chats.size > 0;
+          const resPaths = p.resources.map((r) => r.local_path).filter(Boolean).join(" | ");
+          const hasFiles = p.resources.some((r) => r.exists);
+
+          html += `<div class="project-item">
+            <div class="project-head">
+              <div>
+                <div class="project-title-row">
+                  <input type="checkbox" class="bak-proj-master" data-pid="${esc(p.id)}" ${anySelected ? "checked" : ""} data-indeterminate="${anySelected && !allSelected ? "1" : "0"}" />
+                  <span class="project-name">${esc(p.name)}</span>
+                  ${p.is_sidecar ? `<span class="badge badge-cyan">Sidecar</span>` : ""}
+                  ${p.pinned ? `<span class="badge badge-accent">Angepinnt</span>` : ""}
+                  <span class="badge">${p.chat_count} Chats${p.subagent_chat_count ? ` + ${p.subagent_chat_count} Subagents` : ""}</span>
+                </div>
+                ${resPaths ? `<div class="project-path">${esc(resPaths)}</div>` : ""}
+              </div>
+              <span class="badge">${fmtBytes(p.total_size_bytes)}</span>
+            </div>
+
+            <div class="project-toggles">
+              ${p.has_config ? `<label class="check-label"><input type="checkbox" class="bak-proj-cfg" data-pid="${esc(p.id)}" ${ps.config ? "checked" : ""} /> <span>Projekt-Config</span></label>` : ""}
+              ${p.resources.length > 0 ? `<label class="check-label"><input type="checkbox" class="bak-proj-files" data-pid="${esc(p.id)}" ${ps.files ? "checked" : ""} ${hasFiles ? "" : "disabled"} /> <span>Projekt-Dateien (${hasFiles ? `${p.workspace_file_count} Dateien, ${fmtBytes(p.workspace_size_bytes)}` : "Ordner nicht gefunden"})</span></label>` : ""}
+              ${p.chats.length > 0 ? `<button class="expand-btn bak-proj-expand" data-pid="${esc(p.id)}">${ps.expanded ? "▾ Chats ausblenden" : `▸ Chats anzeigen (${ps.chats.size}/${p.chats.length} gewählt)`}</button>` : ""}
+            </div>`;
+
+          if (ps.expanded && p.chats.length > 0) {
+            html += `<div class="chat-list">`;
+            for (const c of p.chats) {
+              if (q && !p.name.toLowerCase().includes(q) && !c.title.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) {
+                continue;
+              }
+              html += renderChatRow(c, ps.chats.has(c.id), "bak-proj-chat", p.id, showSub, false);
+            }
+            html += `</div>`;
+          }
+          html += `</div>`;
+        }
+      }
+      html += `</div></div>`;
+
+      // 2. Standalone Chats
+      const filteredStandalone = scan.standalone_chats.filter((c) =>
+        !q || c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)
+      );
+      html += `<div class="section-card">
+        <div class="section-header">
+          <div class="left">
+            <input type="checkbox" id="bakStandaloneAll" ${state.bakSel.standalone.size > 0 ? "checked" : ""} />
+            <span>Projektunabhängige Chats (${state.bakSel.standalone.size}/${scan.standalone_chats.length})</span>
+          </div>
+          <span class="small-muted">Chats außerhalb eines Projekts</span>
+        </div>`;
+      if (filteredStandalone.length === 0) {
+        html += `<div class="section-body"><div class="empty">Keine unabhängigen Chats.</div></div>`;
+      } else {
+        html += `<div class="chat-list" style="border-top:0;">`;
+        for (const c of filteredStandalone) {
+          html += renderChatRow(c, state.bakSel.standalone.has(c.id), "bak-standalone-chat", "", showSub, false);
+        }
+        html += `</div>`;
+      }
+      html += `</div>`;
+
+      // 3. Global Config
+      if (scan.global_config.length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="bakGlobalAll" ${state.bakSel.global.size > 0 ? "checked" : ""} />
+              <span>Globale Konfiguration &amp; Anpassungen (${state.bakSel.global.size}/${scan.global_config.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const g of scan.global_config) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="bak-global-item" data-id="${esc(g.id)}" ${state.bakSel.global.has(g.id) ? "checked" : ""} />
+              <div>
+                <div>${esc(g.label)}</div>
+                <div class="simple-desc">${esc(g.description)}</div>
+              </div>
+            </label>
+            <span class="badge">${fmtBytes(g.size_bytes)}</span>
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      // 4. Plugins & Themes
+      if (scan.plugins.length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="bakPluginsAll" ${state.bakSel.plugins.size > 0 ? "checked" : ""} />
+              <span>Plugins &amp; Themes (${state.bakSel.plugins.size}/${scan.plugins.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const pl of scan.plugins) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="bak-plugin-item" data-id="${esc(pl.id)}" ${state.bakSel.plugins.has(pl.id) ? "checked" : ""} />
+              <div>
+                <div><strong>${esc(pl.name)}</strong> ${pl.version ? `<span class="badge">v${esc(pl.version)}</span>` : ""}</div>
+                ${pl.description ? `<div class="simple-desc">${esc(pl.description)}</div>` : `<div class="simple-desc">${esc(pl.id)}</div>`}
+              </div>
+            </label>
+            <span class="badge">${fmtBytes(pl.size_bytes)}</span>
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      // 5. Extras
+      if (scan.extras.length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="bakExtrasAll" ${state.bakSel.extras.size > 0 ? "checked" : ""} />
+              <span>Extras (${state.bakSel.extras.size}/${scan.extras.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const ex of scan.extras) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="bak-extra-item" data-id="${esc(ex.id)}" ${state.bakSel.extras.has(ex.id) ? "checked" : ""} />
+              <div>
+                <div>${esc(ex.label)}</div>
+                <div class="simple-desc">${esc(ex.description)}</div>
+              </div>
+            </label>
+            <span class="badge">${fmtBytes(ex.size_bytes)}</span>
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      container.innerHTML = html;
+
+      // Apply indeterminate state visually
+      container.querySelectorAll('input[data-indeterminate="1"]').forEach((el) => {
+        el.indeterminate = true;
+      });
+
+      bindBackupTreeEvents();
+      updateBackupKPIs();
+    }
+
+    function renderChatRow(c, checked, cls, pid, showSub, isRestore) {
+      const subCount = (c.children && c.children.length) || 0;
+      const artCount = (c.artifacts && c.artifacts.length) || 0;
+      let statusBadge = "";
+      if (isRestore) {
+        statusBadge = c.exists_locally
+          ? `<span class="badge badge-amber">Vorhanden</span>`
+          : `<span class="badge badge-green">Neu</span>`;
+      }
+
+      let row = `<div class="chat-row">
+        <div class="chat-main">
+          <input type="checkbox" class="${cls}" data-cid="${esc(c.id)}" data-pid="${esc(pid)}" ${checked ? "checked" : ""} style="margin-top:2px;" />
+          <div class="chat-info">
+            <div class="chat-title">
+              <span>${esc(c.title)}</span>
+              ${statusBadge}
+              ${c.pinned ? `<span class="badge badge-accent">Pin</span>` : ""}
+              ${c.agent_name ? `<span class="badge badge-cyan">Agent: ${esc(c.agent_name)}</span>` : ""}
+              ${subCount > 0 ? `<span class="badge">+${subCount} Subagents</span>` : ""}
+              ${artCount > 0 ? `<span class="badge">${artCount} Artefakte</span>` : ""}
+            </div>
+            <div class="chat-meta">
+              <span class="mono">${esc(c.id.slice(0, 8))}</span>
+              <span>${c.step_count || 0} Steps</span>
+              <span>${fmtDate(c.last_modified_time)}</span>
+              <span>${fmtBytes(c.subtree_size_bytes || c.size_bytes)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="chat-actions">
+          <button class="btn btn-sm ${isRestore ? "res-preview-chat" : "bak-preview-chat"}" data-cid="${esc(c.id)}" data-title="${esc(c.title)}">Vorschau</button>
+        </div>
+      </div>`;
+
+      if (showSub && subCount > 0) {
+        for (const ch of c.children) {
+          row += `<div class="chat-row subagent">
+            <div class="chat-main">
+              <span style="color:var(--text-muted);">↳</span>
+              <div class="chat-info">
+                <div class="chat-title">
+                  <span>${esc(ch.title || ch.id.slice(0, 8))}</span>
+                  ${ch.agent_name ? `<span class="badge badge-cyan">${esc(ch.agent_name)}</span>` : ""}
+                </div>
+                <div class="chat-meta">
+                  <span class="mono">${esc(ch.id.slice(0, 8))}</span>
+                  <span>${ch.step_count || 0} Steps</span>
+                  <span>${fmtBytes(ch.size_bytes)}</span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        }
+      }
+      return row;
+    }
+
+    function bindBackupTreeEvents() {
+      document.querySelectorAll(".bak-proj-master").forEach((el) => {
+        el.onchange = () => {
+          const pid = el.dataset.pid;
+          const p = state.scan.projects.find((x) => x.id === pid);
+          const ps = state.bakSel.projects[pid];
+          const on = el.checked;
+          ps.config = on && p.has_config;
+          ps.files = on && p.resources.some((r) => r.exists);
+          ps.chats = new Set(on ? p.chats.map((c) => c.id) : []);
+          renderBackupTree();
+        };
+      });
+      document.querySelectorAll(".bak-proj-cfg").forEach((el) => {
+        el.onchange = () => {
+          state.bakSel.projects[el.dataset.pid].config = el.checked;
+          renderBackupTree();
+        };
+      });
+      document.querySelectorAll(".bak-proj-files").forEach((el) => {
+        el.onchange = () => {
+          state.bakSel.projects[el.dataset.pid].files = el.checked;
+          renderBackupTree();
+        };
+      });
+      document.querySelectorAll(".bak-proj-expand").forEach((el) => {
+        el.onclick = () => {
+          const ps = state.bakSel.projects[el.dataset.pid];
+          ps.expanded = !ps.expanded;
+          renderBackupTree();
+        };
+      });
+      document.querySelectorAll(".bak-proj-chat").forEach((el) => {
+        el.onchange = () => {
+          const set = state.bakSel.projects[el.dataset.pid].chats;
+          if (el.checked) set.add(el.dataset.cid);
+          else set.delete(el.dataset.cid);
+          renderBackupTree();
+        };
+      });
+      const saAll = document.getElementById("bakStandaloneAll");
+      if (saAll) {
+        saAll.onchange = () => {
+          state.bakSel.standalone = new Set(saAll.checked ? state.scan.standalone_chats.map((c) => c.id) : []);
+          renderBackupTree();
+        };
+      }
+      document.querySelectorAll(".bak-standalone-chat").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.bakSel.standalone.add(el.dataset.cid);
+          else state.bakSel.standalone.delete(el.dataset.cid);
+          renderBackupTree();
+        };
+      });
+      const gAll = document.getElementById("bakGlobalAll");
+      if (gAll) {
+        gAll.onchange = () => {
+          state.bakSel.global = new Set(gAll.checked ? state.scan.global_config.map((g) => g.id) : []);
+          renderBackupTree();
+        };
+      }
+      document.querySelectorAll(".bak-global-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.bakSel.global.add(el.dataset.id);
+          else state.bakSel.global.delete(el.dataset.id);
+          renderBackupTree();
+        };
+      });
+      const plAll = document.getElementById("bakPluginsAll");
+      if (plAll) {
+        plAll.onchange = () => {
+          state.bakSel.plugins = new Set(plAll.checked ? state.scan.plugins.map((p) => p.id) : []);
+          renderBackupTree();
+        };
+      }
+      document.querySelectorAll(".bak-plugin-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.bakSel.plugins.add(el.dataset.id);
+          else state.bakSel.plugins.delete(el.dataset.id);
+          renderBackupTree();
+        };
+      });
+      const exAll = document.getElementById("bakExtrasAll");
+      if (exAll) {
+        exAll.onchange = () => {
+          state.bakSel.extras = new Set(exAll.checked ? state.scan.extras.map((e) => e.id) : []);
+          renderBackupTree();
+        };
+      }
+      document.querySelectorAll(".bak-extra-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.bakSel.extras.add(el.dataset.id);
+          else state.bakSel.extras.delete(el.dataset.id);
+          renderBackupTree();
+        };
+      });
+      document.querySelectorAll(".bak-preview-chat").forEach((el) => {
+        el.onclick = () => showChatPreview("live", el.dataset.cid, el.dataset.title);
+      });
+    }
+
+    async function loadScan(preserveDir = false) {
+      const preset = document.getElementById("bakExcludePreset").value;
+      const custom = document.getElementById("bakCustomExcludes").value;
+      const url = `/api/scan?exclude_preset=${encodeURIComponent(preset)}&custom_excludes=${encodeURIComponent(custom)}`;
+      const scan = await apiGet(url);
+      state.scan = scan;
+
+      document.getElementById("hostPathSub").textContent = `${scan.host.os} · ${scan.host.gemini_dir} · v${APP_VERSION}`;
+      const pill = document.getElementById("agyStatusPill");
+      if (scan.host.antigravity_running) {
+        pill.className = "status-pill warn";
+        pill.innerHTML = `<span class="dot"></span><span>Antigravity läuft (Live-Backup sicher)</span>`;
+        document.getElementById("restoreRunningAlert").style.display = "block";
+      } else {
+        pill.className = "status-pill ok";
+        pill.innerHTML = `<span class="dot"></span><span>Antigravity geschlossen</span>`;
+        document.getElementById("restoreRunningAlert").style.display = "none";
+      }
+
+      document.getElementById("kpiProjects").textContent = scan.summary.project_count;
+      document.getElementById("kpiProjectsHint").textContent = `${scan.summary.workspace_project_count} Workspaces`;
+      document.getElementById("kpiChats").textContent = scan.summary.top_level_chat_count;
+      document.getElementById("kpiChatsHint").textContent = `+ ${scan.summary.subagent_chat_count} Subagent-Chats`;
+      document.getElementById("kpiPlugins").textContent = scan.summary.plugin_count;
+
+      if (!preserveDir || !document.getElementById("bakDir").value) {
+        document.getElementById("bakDir").value = scan.default_backup_dir;
+        document.getElementById("manageDir").value = scan.default_backup_dir;
+      }
+      if (!document.getElementById("bakName").value) {
+        document.getElementById("bakName").value = defaultBackupName();
+      }
+
+      initBackupSelection(scan, "all");
+      renderBackupTree();
+    }
+
+    // Quick select buttons (Backup)
+    document.getElementById("btnBakSelAll").onclick = () => { initBackupSelection(state.scan, "all"); renderBackupTree(); };
+    document.getElementById("btnBakSelProjChats").onclick = () => { initBackupSelection(state.scan, "proj_chats"); renderBackupTree(); };
+    document.getElementById("btnBakSelChatsOnly").onclick = () => { initBackupSelection(state.scan, "chats_only"); renderBackupTree(); };
+    document.getElementById("btnBakSelNone").onclick = () => { initBackupSelection(state.scan, "none"); renderBackupTree(); };
+    document.getElementById("backupSearch").oninput = () => renderBackupTree();
+    document.getElementById("chkBakShowSubagents").onchange = () => renderBackupTree();
+    document.getElementById("btnRefreshScan").onclick = () => loadScan(true);
+    document.getElementById("bakExcludePreset").onchange = () => loadScan(true);
+    document.getElementById("bakCustomExcludes").onchange = () => loadScan(true);
+    document.getElementById("bakFormat").onchange = () => {
+      document.getElementById("bakCompressField").style.display =
+        document.getElementById("bakFormat").value === "zip" ? "block" : "none";
+    };
+
+    document.getElementById("btnBrowseBakDir").onclick = async () => {
+      const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: document.getElementById("bakDir").value });
+      if (r.path) document.getElementById("bakDir").value = r.path;
+    };
+
+    // Start Backup
+    document.getElementById("btnStartBackup").onclick = async () => {
+      const btn = document.getElementById("btnStartBackup");
+      const progBox = document.getElementById("bakProgressBox");
+      const resBox = document.getElementById("bakResultBox");
+      resBox.innerHTML = "";
+
+      const projectsPayload = {};
+      for (const [pid, ps] of Object.entries(state.bakSel.projects)) {
+        if (ps.config || ps.files || ps.chats.size > 0) {
+          projectsPayload[pid] = {
+            include_config: ps.config,
+            include_files: ps.files,
+            chat_ids: Array.from(ps.chats),
+            include_subagents: true,
+          };
+        }
+      }
+
+      const selection = {
+        projects: projectsPayload,
+        standalone_chat_ids: Array.from(state.bakSel.standalone),
+        include_subagents: true,
+        global_config_ids: Array.from(state.bakSel.global),
+        plugin_ids: Array.from(state.bakSel.plugins),
+        extra_ids: Array.from(state.bakSel.extras),
+      };
+
+      const customList = (document.getElementById("bakCustomExcludes").value || "")
+        .split(",").map((s) => s.trim()).filter(Boolean);
+
+      btn.disabled = true;
+      progBox.style.display = "block";
+      document.getElementById("bakProgressBar").style.width = "4%";
+      document.getElementById("bakProgressMsg").textContent = "Backup wird gestartet...";
+
+      try {
+        const { job_id } = await apiPost("/api/backup/start", {
+          backup_dir: document.getElementById("bakDir").value,
+          backup_name: document.getElementById("bakName").value || defaultBackupName(),
+          format: document.getElementById("bakFormat").value,
+          compress: document.getElementById("bakCompress").checked,
+          exclude_preset: document.getElementById("bakExcludePreset").value,
+          custom_excludes: customList,
+          note: document.getElementById("bakNote").value,
+          selection,
+        });
+
+        const result = await pollJob(job_id, (p) => {
+          const pct = p.total > 0 ? Math.min(100, Math.round((p.current / p.total) * 100)) : 20;
+          document.getElementById("bakProgressPhase").textContent = p.phase || "Backup";
+          document.getElementById("bakProgressPct").textContent = `${pct}%`;
+          document.getElementById("bakProgressBar").style.width = `${pct}%`;
+          document.getElementById("bakProgressMsg").textContent = p.message || "";
+        });
+
+        document.getElementById("bakProgressBar").style.width = "100%";
+        document.getElementById("bakProgressPct").textContent = "100%";
+        document.getElementById("bakName").value = defaultBackupName();
+
+        resBox.innerHTML = `<div class="alert alert-ok">
+          <strong>Backup erfolgreich erstellt!</strong><br/>
+          <span class="mono" style="font-size:11.5px; word-break:break-all;">${esc(result.output_path)}</span><br/>
+          Größe: <strong>${esc(result.archive_size_human)}</strong> · ${result.stats.project_count} Projekte · ${result.stats.chat_count} Chats · ${result.stats.file_count} Dateien
+          <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="openFolderPath('${esc(result.output_path.replace(/\\/g, "\\\\"))}')">Im Explorer öffnen</button>
+            <button class="btn btn-sm btn-cyan" onclick="verifyBackupPath('${esc(result.output_path.replace(/\\/g, "\\\\"))}')">Integrität prüfen</button>
+          </div>
+        </div>`;
+        loadBackupsList();
+      } catch (err) {
+        resBox.innerHTML = `<div class="alert alert-err"><strong>Fehler:</strong> ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // ---------- RESTORE TAB ----------
+    function initRestoreSelection(insp, mode = "all") {
+      state.resSel.projects = {};
+      state.resSel.standalone = new Set();
+      state.resSel.global = new Set();
+      state.resSel.plugins = new Set();
+      state.resSel.extras = new Set();
+
+      for (const p of insp.projects) {
+        const targetPaths = {};
+        for (const r of p.resources || []) {
+          targetPaths[String(r.index)] = r.suggested_target_path || r.original_path || "";
+        }
+        const chatsToSel = [];
+        for (const c of p.chats || []) {
+          if (mode === "all" || mode === "chats_only" || (mode === "missing" && !c.exists_locally)) {
+            chatsToSel.push(c.id);
+          }
+        }
+        const cfgOn = p.config_included && (mode === "all" || (mode === "missing" && !p.config_exists_locally));
+        const filesOn = p.files_included && (mode === "all" || (mode === "missing" && p.resources.some((r) => !r.target_exists_locally)));
+        state.resSel.projects[p.id] = {
+          config: cfgOn,
+          files: filesOn,
+          chats: new Set(chatsToSel),
+          targetPaths,
+          expanded: (p.chats || []).length > 0,
+        };
+      }
+
+      for (const c of insp.standalone_chats || []) {
+        if (mode === "all" || mode === "chats_only" || (mode === "missing" && !c.exists_locally)) {
+          state.resSel.standalone.add(c.id);
+        }
+      }
+      for (const g of insp.global_config || []) {
+        if (mode === "all" || (mode === "missing" && !g.exists_locally)) state.resSel.global.add(g.id);
+      }
+      for (const pl of insp.plugins || []) {
+        if (mode === "all" || (mode === "missing" && !pl.exists_locally)) state.resSel.plugins.add(pl.id);
+      }
+      for (const ex of insp.extras || []) {
+        if (mode === "all" || (mode === "missing" && !ex.exists_locally)) state.resSel.extras.add(ex.id);
+      }
+    }
+
+    function renderRestoreTree() {
+      const insp = state.resInspect;
+      if (!insp) return;
+      const container = document.getElementById("restoreTreeContainer");
+      const q = (document.getElementById("restoreSearch").value || "").trim().toLowerCase();
+
+      let html = "";
+
+      // 1. Projects
+      const projs = (insp.projects || []).filter((p) => {
+        if (!q) return true;
+        if (p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)) return true;
+        return (p.chats || []).some((c) => c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
+      });
+
+      html += `<div class="section-card">
+        <div class="section-header">
+          <div class="left"><span>Projekte im Backup (${projs.length})</span></div>
+          <span class="small-muted">Zielpfad pro Projekt anpassbar (z. B. neuer PC / Ordner)</span>
+        </div>
+        <div class="section-body">`;
+
+      if (projs.length === 0) {
+        html += `<div class="empty">Keine Projekte im Backup enthalten.</div>`;
+      } else {
+        for (const p of projs) {
+          const ps = state.resSel.projects[p.id];
+          const anySel = ps.config || ps.files || ps.chats.size > 0;
+          const allSel =
+            (!p.config_included || ps.config) &&
+            (!p.files_included || ps.files) &&
+            ps.chats.size === (p.chats || []).length;
+
+          html += `<div class="project-item">
+            <div class="project-head">
+              <div>
+                <div class="project-title-row">
+                  <input type="checkbox" class="res-proj-master" data-pid="${esc(p.id)}" ${anySel ? "checked" : ""} data-indeterminate="${anySel && !allSel ? "1" : "0"}" />
+                  <span class="project-name">${esc(p.name)}</span>
+                  ${p.config_exists_locally ? `<span class="badge badge-amber">Vorhanden</span>` : `<span class="badge badge-green">Neu</span>`}
+                  ${p.is_sidecar ? `<span class="badge badge-cyan">Sidecar</span>` : ""}
+                  <span class="badge">${p.chat_count} Chats${p.subagent_chat_count ? ` + ${p.subagent_chat_count} Subagents` : ""}</span>
+                </div>
+              </div>
+              <span class="badge">${fmtBytes((p.workspace_size_bytes || 0) + (p.chats_size_bytes || 0))}</span>
+            </div>
+
+            <div class="project-toggles">
+              ${p.config_included ? `<label class="check-label"><input type="checkbox" class="res-proj-cfg" data-pid="${esc(p.id)}" ${ps.config ? "checked" : ""} /> <span>Projekt-Config</span></label>` : ""}
+              ${p.files_included ? `<label class="check-label"><input type="checkbox" class="res-proj-files" data-pid="${esc(p.id)}" ${ps.files ? "checked" : ""} /> <span>Projekt-Dateien (${fmtBytes(p.workspace_size_bytes)})</span></label>` : ""}
+              ${p.chats.length > 0 ? `<button class="expand-btn res-proj-expand" data-pid="${esc(p.id)}">${ps.expanded ? "▾ Chats ausblenden" : `▸ Chats anzeigen (${ps.chats.size}/${p.chats.length} gewählt)`}</button>` : ""}
+            </div>`;
+
+          // Path remapping inputs per resource
+          for (const r of p.resources || []) {
+            const idxStr = String(r.index);
+            const curVal = ps.targetPaths[idxStr] || "";
+            const changed = r.original_path && curVal && r.original_path !== curVal;
+            html += `<div class="remap-box">
+              <span class="lbl">Zielpfad${p.resources.length > 1 ? ` #${r.index + 1}` : ""}:</span>
+              <input type="text" class="mono res-remap-input" data-pid="${esc(p.id)}" data-ridx="${esc(idxStr)}" value="${esc(curVal)}" />
+              <button class="btn btn-sm res-remap-browse" data-pid="${esc(p.id)}" data-ridx="${esc(idxStr)}">Ordner...</button>
+              ${changed ? `<span class="badge badge-cyan">Umgeleitet</span>` : ""}
+            </div>`;
+          }
+
+          if (ps.expanded && p.chats.length > 0) {
+            html += `<div class="chat-list">`;
+            for (const c of p.chats) {
+              if (q && !p.name.toLowerCase().includes(q) && !c.title.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) {
+                continue;
+              }
+              html += renderChatRow(c, ps.chats.has(c.id), "res-proj-chat", p.id, false, true);
+            }
+            html += `</div>`;
+          }
+          html += `</div>`;
+        }
+      }
+      html += `</div></div>`;
+
+      // 2. Standalone chats
+      const stand = (insp.standalone_chats || []).filter((c) =>
+        !q || c.title.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)
+      );
+      if ((insp.standalone_chats || []).length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="resStandaloneAll" ${state.resSel.standalone.size > 0 ? "checked" : ""} />
+              <span>Projektunabhängige Chats (${state.resSel.standalone.size}/${insp.standalone_chats.length})</span>
+            </div>
+          </div>
+          <div class="chat-list" style="border-top:0;">`;
+        for (const c of stand) {
+          html += renderChatRow(c, state.resSel.standalone.has(c.id), "res-standalone-chat", "", false, true);
+        }
+        html += `</div></div>`;
+      }
+
+      // 3. Global Config
+      if ((insp.global_config || []).length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="resGlobalAll" ${state.resSel.global.size > 0 ? "checked" : ""} />
+              <span>Globale Konfiguration (${state.resSel.global.size}/${insp.global_config.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const g of insp.global_config) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="res-global-item" data-id="${esc(g.id)}" ${state.resSel.global.has(g.id) ? "checked" : ""} />
+              <span>${esc(g.label)}</span>
+            </label>
+            ${g.exists_locally ? `<span class="badge badge-amber">Vorhanden</span>` : `<span class="badge badge-green">Neu</span>`}
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      // 4. Plugins
+      if ((insp.plugins || []).length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="resPluginsAll" ${state.resSel.plugins.size > 0 ? "checked" : ""} />
+              <span>Plugins &amp; Themes (${state.resSel.plugins.size}/${insp.plugins.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const pl of insp.plugins) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="res-plugin-item" data-id="${esc(pl.id)}" ${state.resSel.plugins.has(pl.id) ? "checked" : ""} />
+              <span><strong>${esc(pl.name)}</strong> ${pl.version ? `<span class="badge">v${esc(pl.version)}</span>` : ""}</span>
+            </label>
+            ${pl.exists_locally ? `<span class="badge badge-amber">Vorhanden</span>` : `<span class="badge badge-green">Neu</span>`}
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      // 5. Extras
+      if ((insp.extras || []).length > 0) {
+        html += `<div class="section-card">
+          <div class="section-header">
+            <div class="left">
+              <input type="checkbox" id="resExtrasAll" ${state.resSel.extras.size > 0 ? "checked" : ""} />
+              <span>Extras (${state.resSel.extras.size}/${insp.extras.length})</span>
+            </div>
+          </div>
+          <div class="section-body">`;
+        for (const ex of insp.extras) {
+          html += `<div class="simple-row">
+            <label class="check-label">
+              <input type="checkbox" class="res-extra-item" data-id="${esc(ex.id)}" ${state.resSel.extras.has(ex.id) ? "checked" : ""} />
+              <span>${esc(ex.label)}</span>
+            </label>
+            ${ex.exists_locally ? `<span class="badge badge-amber">Vorhanden</span>` : `<span class="badge badge-green">Neu</span>`}
+          </div>`;
+        }
+        html += `</div></div>`;
+      }
+
+      container.innerHTML = html;
+      container.querySelectorAll('input[data-indeterminate="1"]').forEach((el) => { el.indeterminate = true; });
+      bindRestoreTreeEvents();
+
+      // Summary count
+      let pCnt = 0, cCnt = state.resSel.standalone.size;
+      for (const ps of Object.values(state.resSel.projects)) {
+        if (ps.config || ps.files || ps.chats.size > 0) pCnt++;
+        cCnt += ps.chats.size;
+      }
+      document.getElementById("resSelectionSummary").textContent =
+        `${pCnt} Projekte · ${cCnt} Haupt-Chats · ${state.resSel.plugins.size} Plugins`;
+    }
+
+    function bindRestoreTreeEvents() {
+      document.querySelectorAll(".res-proj-master").forEach((el) => {
+        el.onchange = () => {
+          const pid = el.dataset.pid;
+          const p = state.resInspect.projects.find((x) => x.id === pid);
+          const ps = state.resSel.projects[pid];
+          const on = el.checked;
+          ps.config = on && p.config_included;
+          ps.files = on && p.files_included;
+          ps.chats = new Set(on ? p.chats.map((c) => c.id) : []);
+          renderRestoreTree();
+        };
+      });
+      document.querySelectorAll(".res-proj-cfg").forEach((el) => {
+        el.onchange = () => { state.resSel.projects[el.dataset.pid].config = el.checked; renderRestoreTree(); };
+      });
+      document.querySelectorAll(".res-proj-files").forEach((el) => {
+        el.onchange = () => { state.resSel.projects[el.dataset.pid].files = el.checked; renderRestoreTree(); };
+      });
+      document.querySelectorAll(".res-proj-expand").forEach((el) => {
+        el.onclick = () => {
+          const ps = state.resSel.projects[el.dataset.pid];
+          ps.expanded = !ps.expanded;
+          renderRestoreTree();
+        };
+      });
+      document.querySelectorAll(".res-proj-chat").forEach((el) => {
+        el.onchange = () => {
+          const set = state.resSel.projects[el.dataset.pid].chats;
+          if (el.checked) set.add(el.dataset.cid);
+          else set.delete(el.dataset.cid);
+          renderRestoreTree();
+        };
+      });
+      document.querySelectorAll(".res-remap-input").forEach((el) => {
+        el.oninput = () => {
+          state.resSel.projects[el.dataset.pid].targetPaths[el.dataset.ridx] = el.value;
+        };
+      });
+      document.querySelectorAll(".res-remap-browse").forEach((el) => {
+        el.onclick = async () => {
+          const ps = state.resSel.projects[el.dataset.pid];
+          const cur = ps.targetPaths[el.dataset.ridx] || "";
+          const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: cur });
+          if (r.path) {
+            ps.targetPaths[el.dataset.ridx] = r.path;
+            renderRestoreTree();
+          }
+        };
+      });
+      const saAll = document.getElementById("resStandaloneAll");
+      if (saAll) {
+        saAll.onchange = () => {
+          state.resSel.standalone = new Set(saAll.checked ? state.resInspect.standalone_chats.map((c) => c.id) : []);
+          renderRestoreTree();
+        };
+      }
+      document.querySelectorAll(".res-standalone-chat").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.resSel.standalone.add(el.dataset.cid);
+          else state.resSel.standalone.delete(el.dataset.cid);
+          renderRestoreTree();
+        };
+      });
+      const gAll = document.getElementById("resGlobalAll");
+      if (gAll) {
+        gAll.onchange = () => {
+          state.resSel.global = new Set(gAll.checked ? state.resInspect.global_config.map((g) => g.id) : []);
+          renderRestoreTree();
+        };
+      }
+      document.querySelectorAll(".res-global-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.resSel.global.add(el.dataset.id);
+          else state.resSel.global.delete(el.dataset.id);
+          renderRestoreTree();
+        };
+      });
+      const plAll = document.getElementById("resPluginsAll");
+      if (plAll) {
+        plAll.onchange = () => {
+          state.resSel.plugins = new Set(plAll.checked ? state.resInspect.plugins.map((p) => p.id) : []);
+          renderRestoreTree();
+        };
+      }
+      document.querySelectorAll(".res-plugin-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.resSel.plugins.add(el.dataset.id);
+          else state.resSel.plugins.delete(el.dataset.id);
+          renderRestoreTree();
+        };
+      });
+      const exAll = document.getElementById("resExtrasAll");
+      if (exAll) {
+        exAll.onchange = () => {
+          state.resSel.extras = new Set(exAll.checked ? state.resInspect.extras.map((e) => e.id) : []);
+          renderRestoreTree();
+        };
+      }
+      document.querySelectorAll(".res-extra-item").forEach((el) => {
+        el.onchange = () => {
+          if (el.checked) state.resSel.extras.add(el.dataset.id);
+          else state.resSel.extras.delete(el.dataset.id);
+          renderRestoreTree();
+        };
+      });
+      document.querySelectorAll(".res-preview-chat").forEach((el) => {
+        el.onclick = () => showChatPreview("backup", el.dataset.cid, el.dataset.title);
+      });
+    }
+
+    async function inspectAndLoadBackup(pathStr) {
+      if (!pathStr) return;
+      document.getElementById("resBackupPath").value = pathStr;
+      document.getElementById("resResultBox").innerHTML = "";
+      try {
+        const insp = await apiPost("/api/inspect", { backup_path: pathStr });
+        state.resInspect = insp;
+        initRestoreSelection(insp, "all");
+        document.getElementById("restoreEmptyState").style.display = "none";
+        document.getElementById("restoreWorkspace").style.display = "block";
+        document.getElementById("resManifestBanner").innerHTML =
+          `<strong>Backup geladen:</strong> Erstellt am <strong>${esc(fmtDate(insp.created_at))}</strong> · Quelle: ${esc(insp.source_host.os || "?")} (${esc(insp.source_host.home_dir || "")})` +
+          (insp.note ? ` · Notiz: <em>${esc(insp.note)}</em>` : "");
+        renderRestoreTree();
+      } catch (err) {
+        document.getElementById("restoreWorkspace").style.display = "none";
+        document.getElementById("restoreEmptyState").style.display = "block";
+        document.getElementById("restoreEmptyState").innerHTML =
+          `<div class="alert alert-err">Backup konnte nicht geladen werden: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function buildRestoreSelectionPayload() {
+      const projectsPayload = {};
+      for (const [pid, ps] of Object.entries(state.resSel.projects)) {
+        if (ps.config || ps.files || ps.chats.size > 0) {
+          projectsPayload[pid] = {
+            restore_config: ps.config,
+            restore_files: ps.files,
+            chat_ids: Array.from(ps.chats),
+            include_subagents: true,
+            target_paths: ps.targetPaths,
+          };
+        }
+      }
+      return {
+        projects: projectsPayload,
+        standalone_chat_ids: Array.from(state.resSel.standalone),
+        include_subagents: true,
+        global_config_ids: Array.from(state.resSel.global),
+        plugin_ids: Array.from(state.resSel.plugins),
+        extra_ids: Array.from(state.resSel.extras),
+      };
+    }
+
+    async function executeRestore(dryRun) {
+      if (!state.resInspect) return;
+      const conflictMode = document.querySelector('input[name="resConflict"]:checked').value;
+      const safety = document.getElementById("resSafetySnapshot").checked;
+      const selection = buildRestoreSelectionPayload();
+
+      if (!dryRun && !confirm("Ausgewählte Elemente jetzt wiederherstellen?")) return;
+
+      const progBox = document.getElementById("resProgressBox");
+      const resBox = document.getElementById("resResultBox");
+      const btnDry = document.getElementById("btnDryRunRestore");
+      const btnRun = document.getElementById("btnStartRestore");
+      btnDry.disabled = true;
+      btnRun.disabled = true;
+      progBox.style.display = "block";
+      resBox.innerHTML = "";
+
+      try {
+        const { job_id } = await apiPost("/api/restore/start", {
+          backup_path: state.resInspect.backup_path,
+          selection,
+          conflict_mode: conflictMode,
+          create_safety_snapshot: safety,
+          dry_run: dryRun,
+        });
+
+        const rep = await pollJob(job_id, (p) => {
+          const pct = p.total > 0 ? Math.min(100, Math.round((p.current / p.total) * 100)) : 25;
+          document.getElementById("resProgressPhase").textContent = dryRun ? "Dry-Run Vorschau" : (p.phase || "Restore");
+          document.getElementById("resProgressPct").textContent = `${pct}%`;
+          document.getElementById("resProgressBar").style.width = `${pct}%`;
+          document.getElementById("resProgressMsg").textContent = p.message || "";
+        });
+
+        document.getElementById("resProgressBar").style.width = "100%";
+        document.getElementById("resProgressPct").textContent = "100%";
+
+        const summaryHtml = `
+          <div><strong>Projekte:</strong> ${rep.projects_restored.length} wiederhergestellt, ${rep.projects_skipped.length} übersprungen</div>
+          <div><strong>Projekt-Dateien:</strong> ${rep.project_files_written} geschrieben, ${rep.project_files_skipped} übersprungen</div>
+          <div><strong>Chats (inkl. Subagents):</strong> ${rep.chats_restored.length} wiederhergestellt, ${rep.chats_skipped.length} übersprungen</div>
+          <div><strong>Config / Plugins / Extras:</strong> ${rep.global_config_restored.length} / ${rep.plugins_restored.length} / ${rep.extras_restored.length}</div>
+          ${rep.remapped_paths.length ? `<div style="margin-top:8px;"><strong>Pfad-Umleitungen:</strong><ul>${rep.remapped_paths.map((r) => `<li>${esc(r.project_name)}: <code>${esc(r.from)}</code> → <code>${esc(r.to)}</code></li>`).join("")}</ul></div>` : ""}
+          ${rep.safety_snapshot_path ? `<div style="margin-top:8px;"><strong>Sicherheits-Snapshot:</strong> <span class="mono" style="font-size:11.5px;">${esc(rep.safety_snapshot_path)}</span></div>` : ""}
+          ${rep.warnings && rep.warnings.length ? `<div class="alert alert-warn" style="margin-top:8px;">Warnungen:<ul>${rep.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+        `;
+
+        if (dryRun) {
+          openModal(
+            "Vorschau (Dry-Run) — Es wurden keine Dateien verändert",
+            `<div class="alert alert-info">Folgende Änderungen würden mit Modus <strong>${esc(conflictMode)}</strong> durchgeführt:</div>${summaryHtml}`,
+            `<button class="btn" onclick="closeModal()">Schließen</button>
+             <button class="btn btn-primary" onclick="closeModal(); executeRestore(false);">Jetzt wirklich wiederherstellen</button>`
+          );
+        } else {
+          resBox.innerHTML = `<div class="alert alert-ok">
+            <strong>Wiederherstellung abgeschlossen!</strong><br/>${summaryHtml}
+            ${rep.antigravity_running ? `<div style="margin-top:8px; color:var(--amber);"><strong>Bitte Antigravity jetzt neu starten</strong>, damit alle wiederhergestellten Projekte &amp; Chats angezeigt werden.</div>` : ""}
+          </div>`;
+          // Refresh local scan & re-inspect so badges reflect new state
+          loadScan(true);
+          inspectAndLoadBackup(state.resInspect.backup_path);
+        }
+      } catch (err) {
+        resBox.innerHTML = `<div class="alert alert-err"><strong>Fehler:</strong> ${esc(err.message)}</div>`;
+      } finally {
+        btnDry.disabled = false;
+        btnRun.disabled = false;
+      }
+    }
+
+    document.getElementById("btnLoadBackup").onclick = () => inspectAndLoadBackup(document.getElementById("resBackupPath").value.trim());
+    document.getElementById("resQuickSelect").onchange = (e) => {
+      if (e.target.value) inspectAndLoadBackup(e.target.value);
+    };
+    document.getElementById("btnBrowseResFile").onclick = async () => {
+      const r = await apiPost("/api/browse-path", { mode: "file", initial_dir: document.getElementById("bakDir").value });
+      if (r.path) inspectAndLoadBackup(r.path);
+    };
+    document.getElementById("btnBrowseResFolder").onclick = async () => {
+      const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: document.getElementById("bakDir").value });
+      if (r.path) inspectAndLoadBackup(r.path);
+    };
+    document.getElementById("btnResSelAll").onclick = () => { initRestoreSelection(state.resInspect, "all"); renderRestoreTree(); };
+    document.getElementById("btnResSelMissing").onclick = () => { initRestoreSelection(state.resInspect, "missing"); renderRestoreTree(); };
+    document.getElementById("btnResSelChatsOnly").onclick = () => { initRestoreSelection(state.resInspect, "chats_only"); renderRestoreTree(); };
+    document.getElementById("btnResSelNone").onclick = () => { initRestoreSelection(state.resInspect, "none"); renderRestoreTree(); };
+    document.getElementById("restoreSearch").oninput = () => renderRestoreTree();
+    document.getElementById("btnDryRunRestore").onclick = () => executeRestore(true);
+    document.getElementById("btnStartRestore").onclick = () => executeRestore(false);
+
+    // ---------- MANAGE & VERIFY TAB ----------
+    async function loadBackupsList() {
+      const dir = document.getElementById("manageDir").value || document.getElementById("bakDir").value || "";
+      const data = await apiGet(`/api/backups?dir=${encodeURIComponent(dir)}`);
+      state.backupsList = data.backups || [];
+
+      // Populate restore quick dropdown
+      const sel = document.getElementById("resQuickSelect");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">-- Gespeichertes Backup auswählen (${state.backupsList.length}) --</option>` +
+        state.backupsList.map((b) =>
+          `<option value="${esc(b.path)}">${esc(b.name)} (${esc(b.size_human)} · ${b.project_count}P / ${b.chat_count}C)</option>`
+        ).join("");
+      if (prev) sel.value = prev;
+
+      const cont = document.getElementById("manageListContainer");
+      if (state.backupsList.length === 0) {
+        cont.innerHTML = `<div class="empty">Noch keine Backups im Ordner <code>${esc(data.dir)}</code> gefunden.</div>`;
+        return;
+      }
+
+      cont.innerHTML = state.backupsList.map((b) => {
+        const safePathJs = esc(b.path.replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+        return `<div class="backup-card">
+          <div>
+            <div class="b-name">
+              <span>${esc(b.name)}</span>
+              <span class="badge badge-accent">${b.format === "zip" ? "ZIP" : "Ordner"}</span>
+              <span class="badge">${esc(b.size_human)}</span>
+              ${b.source_os ? `<span class="badge">${esc(b.source_os)}</span>` : ""}
+            </div>
+            <div class="b-meta">
+              <span>Erstellt: ${esc(fmtDate(b.created_at))}</span>
+              <span>${b.project_count} Projekte</span>
+              <span>${b.chat_count} Chats</span>
+              <span>${b.plugin_count} Plugins</span>
+              <span>${b.file_count} Dateien</span>
+              ${b.note ? `<span>Notiz: <em>${esc(b.note)}</em></span>` : ""}
+            </div>
+            <div class="b-path">${esc(b.path)}</div>
+          </div>
+          <div class="b-actions">
+            <button class="btn btn-sm btn-primary" onclick="jumpToRestore('${safePathJs}')">Wiederherstellen</button>
+            <button class="btn btn-sm btn-cyan" onclick="verifyBackupPath('${safePathJs}')">Prüfen</button>
+            <button class="btn btn-sm" onclick="openFolderPath('${safePathJs}')">Explorer</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteBackupPath('${safePathJs}', '${esc(b.name)}')">Löschen</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    window.jumpToRestore = (pathStr) => {
+      document.querySelector('.tab-btn[data-tab="restore"]').click();
+      inspectAndLoadBackup(pathStr);
+    };
+
+    window.openFolderPath = async (pathStr) => {
+      await apiPost("/api/open-folder", { path: pathStr });
+    };
+
+    window.verifyBackupPath = async (pathStr) => {
+      openModal("Integritätsprüfung läuft...", `<div class="progress-msg" id="verModalMsg">Prüfe SHA-256 Prüfsummen und SQLite-Datenbanken...</div>`);
+      try {
+        const { job_id } = await apiPost("/api/verify/start", { backup_path: pathStr, check_sqlite: true });
+        const res = await pollJob(job_id, (p) => {
+          const el = document.getElementById("verModalMsg");
+          if (el) el.textContent = p.message || "Prüfe...";
+        });
+        const body = res.ok
+          ? `<div class="alert alert-ok"><strong>Integrität 100% bestätigt!</strong><br/>Geprüfte Dateien (SHA-256): <strong>${res.checked_files}</strong><br/>Geprüfte SQLite-Datenbanken: <strong>${res.checked_databases}</strong></div>`
+          : `<div class="alert alert-err"><strong>${res.error_count} Fehler gefunden:</strong><ul>${res.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+        openModal("Ergebnis der Integritätsprüfung", body, `<button class="btn" onclick="closeModal()">Schließen</button>`);
+      } catch (err) {
+        openModal("Prüfung fehlgeschlagen", `<div class="alert alert-err">${esc(err.message)}</div>`, `<button class="btn" onclick="closeModal()">Schließen</button>`);
+      }
+    };
+
+    window.deleteBackupPath = async (pathStr, name) => {
+      if (!confirm(`Backup "${name}" wirklich dauerhaft löschen?`)) return;
+      try {
+        await apiPost("/api/delete-backup", { backup_path: pathStr });
+        loadBackupsList();
+      } catch (err) {
+        alert("Fehler beim Löschen: " + err.message);
+      }
+    };
+
+    document.getElementById("btnRefreshBackups").onclick = () => loadBackupsList();
+    document.getElementById("btnBrowseManageDir").onclick = async () => {
+      const r = await apiPost("/api/browse-path", { mode: "folder", initial_dir: document.getElementById("manageDir").value });
+      if (r.path) {
+        document.getElementById("manageDir").value = r.path;
+        loadBackupsList();
+      }
+    };
+    document.getElementById("btnOpenManageDir").onclick = () => openFolderPath(document.getElementById("manageDir").value);
+
+    // ---------- CHAT PREVIEW MODAL ----------
+    async function showChatPreview(source, cid, title) {
+      openModal(`Chat-Vorschau: ${title}`, `<div class="empty">Lade Verlauf...</div>`);
+      try {
+        let data;
+        if (source === "live") {
+          data = await apiGet(`/api/chat-preview/live/${encodeURIComponent(cid)}`);
+        } else {
+          data = await apiPost("/api/chat-preview/backup", {
+            backup_path: state.resInspect.backup_path,
+            cid,
+          });
+        }
+        const arts = (data.artifacts || []);
+        const msgs = (data.messages || []);
+        let html = `<div style="margin-bottom:10px;" class="small-muted">ID: <code>${esc(cid)}</code> · ${msgs.length} geladene Einträge · ${arts.length} Artefakte</div>`;
+        if (arts.length > 0) {
+          html += `<div style="margin-bottom:12px; display:flex; gap:6px; flex-wrap:wrap;">` +
+            arts.map((a) => `<span class="badge badge-cyan">${esc(a.name)} (${fmtBytes(a.size)})</span>`).join("") +
+            `</div>`;
+        }
+        if (msgs.length === 0) {
+          html += `<div class="empty">Kein Text-Transkript in <code>transcript.jsonl</code> vorhanden (die SQLite-Chat-Datenbank wird dennoch vollständig gesichert/wiederhergestellt).</div>`;
+        } else {
+          html += msgs.map((m) =>
+            `<div class="msg-bubble ${m.role === "user" ? "user" : ""}">
+              <div class="msg-role">${esc(m.role.toUpperCase())} ${m.created_at ? `· ${esc(fmtDate(m.created_at))}` : ""}</div>
+              <div>${esc(m.text.length > 1800 ? m.text.slice(0, 1800) + "\n… [gekürzt]" : m.text)}</div>
+            </div>`
+          ).join("");
+        }
+
+        const dlBtn = `<button class="btn btn-cyan" id="btnDownloadChatMd">Als Markdown exportieren</button>`;
+        openModal(`Chat-Vorschau: ${title}`, html, `${dlBtn}<button class="btn" onclick="closeModal()">Schließen</button>`);
+
+        document.getElementById("btnDownloadChatMd").onclick = async () => {
+          if (source === "live") {
+            window.location.href = `/api/chat-preview/live/${encodeURIComponent(cid)}/markdown?title=${encodeURIComponent(title)}`;
+          } else {
+            const r = await apiPost("/api/chat-preview/backup/markdown", {
+              backup_path: state.resInspect.backup_path,
+              cid,
+            });
+            const blob = new Blob([r.markdown], { type: "text/markdown;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = r.filename || `chat-${cid.slice(0,8)}.md`;
+            a.click();
+          }
+        };
+      } catch (err) {
+        openModal("Vorschau nicht verfügbar", `<div class="alert alert-err">${esc(err.message)}</div>`, `<button class="btn" onclick="closeModal()">Schließen</button>`);
+      }
+    }
+
+    // ---------- BOOT ----------
+    (async () => {
+      try {
+        await loadScan(false);
+        await loadBackupsList();
+      } catch (err) {
+        document.getElementById("backupTreeContainer").innerHTML =
+          `<div class="alert alert-err">Fehler beim Laden: ${esc(err.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
